@@ -4,3 +4,5 @@ export type Vec2 = {
 };
 
 export type BoomerangPhase = "ready" | "outbound" | "returning" | "spinning";
+
+export type EnemyKind = "melee" | "ranged" | "practice";
