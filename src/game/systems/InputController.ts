@@ -34,6 +34,8 @@ export class InputController {
       throw new Error("Keyboard input is unavailable");
     }
 
+    scene.game.canvas.tabIndex = 0;
+
     this.keys = keyboard.addKeys(
       {
         up: Phaser.Input.Keyboard.KeyCodes.W,

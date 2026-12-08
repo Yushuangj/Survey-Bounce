@@ -1,32 +1,262 @@
 import Phaser from "phaser";
 import { GAMEPLAY } from "../config/gameplay";
+import { BoomerangModel } from "../core/BoomerangModel";
+import type { GameDebugApi } from "../debug";
+import { BoomerangEntity } from "../entities/BoomerangEntity";
+import { PlayerEntity } from "../entities/PlayerEntity";
+import { InputController } from "../systems/InputController";
+import type { Vec2 } from "../types";
+
+const normalise = (vector: Vec2, fallback: Vec2): Vec2 => {
+  const length = Math.hypot(vector.x, vector.y);
+  if (length === 0) {
+    return fallback;
+  }
+
+  return { x: vector.x / length, y: vector.y / length };
+};
 
 export class LevelScene extends Phaser.Scene {
+  private player!: PlayerEntity;
+  private boomerangModel!: BoomerangModel;
+  private boomerang!: BoomerangEntity;
+  private inputController!: InputController;
+  private aimDirection: Vec2 = { x: 1, y: 0 };
+  private aimGuide!: Phaser.GameObjects.Graphics;
+  private spinRing!: Phaser.GameObjects.Graphics;
+  private spinRemainingMs = 0;
+
   constructor() {
     super("level");
   }
 
   create(): void {
-    this.cameras.main.setBounds(0, 0, GAMEPLAY.world.width, GAMEPLAY.world.height);
-    this.add
-      .tileSprite(
-        GAMEPLAY.viewport.width / 2,
-        GAMEPLAY.viewport.height / 2,
-        GAMEPLAY.viewport.width,
-        GAMEPLAY.viewport.height,
-        "field-tile",
-      )
-      .setScrollFactor(0);
-    this.add
-      .text(64, 614, "调查区域 01 · 地质样带", {
-        fontFamily: '"Microsoft YaHei", sans-serif',
-        fontSize: "26px",
-        color: "#4b493d",
-      })
-      .setScrollFactor(0);
+    this.physics.world.setBounds(
+      0,
+      0,
+      GAMEPLAY.world.width,
+      GAMEPLAY.world.height,
+    );
+    this.cameras.main.setBounds(
+      0,
+      0,
+      GAMEPLAY.world.width,
+      GAMEPLAY.world.height,
+    );
+
+    this.drawField();
+    this.player = new PlayerEntity(this, 300, GAMEPLAY.world.height / 2);
+    this.boomerangModel = new BoomerangModel();
+    this.boomerangModel.reset({ x: this.player.x, y: this.player.y });
+    this.boomerang = new BoomerangEntity(this, this.boomerangModel);
+    this.inputController = new InputController(this);
+
+    this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
+    this.cameras.main.setDeadzone(120, 70);
+
+    this.aimGuide = this.add.graphics().setDepth(22);
+    this.spinRing = this.add.graphics().setDepth(24);
+    this.installDebugApi();
 
     if (!this.scene.isActive("hud")) {
       this.scene.launch("hud");
     }
+  }
+
+  update(_time: number, delta: number): void {
+    const deltaMs = Math.min(50, Math.max(0, delta));
+    const now = this.time.now;
+    const movement = this.inputController.movementVector();
+    const requests = {
+      throw: this.inputController.consumeThrow(),
+      spin: this.inputController.consumeSpin(),
+      ultimate: this.inputController.consumeUltimate(),
+      dash: this.inputController.consumeDash(),
+    };
+    const rawAimPoint = this.inputController.aimPoint(this.cameras.main);
+    this.aimDirection = normalise(
+      {
+        x: rawAimPoint.x - this.player.x,
+        y: rawAimPoint.y - this.player.y,
+      },
+      this.aimDirection,
+    );
+
+    this.player.step(deltaMs, movement);
+    this.boomerangModel.setSpeedMultiplier(
+      this.player.abilities.isUltimateActive
+        ? GAMEPLAY.ultimate.boomerangSpeedMultiplier
+        : 1,
+    );
+
+    if (requests.ultimate && this.player.abilities.activateUltimate()) {
+      this.events.emit("ultimate-started");
+    }
+
+    if (requests.dash) {
+      this.player.startDash(movement, this.aimDirection);
+    }
+
+    if (
+      this.spinRemainingMs <= 0 &&
+      requests.spin &&
+      this.boomerangModel.isMoving &&
+      this.player.abilities.canUseF() &&
+      this.boomerangModel.activateSpin({
+        x: this.player.x,
+        y: this.player.y,
+      })
+    ) {
+      this.player.abilities.consumeF();
+      this.player.beginSpin();
+      this.spinRemainingMs = GAMEPLAY.spin.durationMs;
+      this.events.emit("spin-started");
+    }
+
+    if (
+      this.spinRemainingMs <= 0 &&
+      requests.throw &&
+      this.boomerangModel.throwAt(
+        { x: this.player.x, y: this.player.y },
+        this.aimDirection,
+        now,
+      )
+    ) {
+      this.events.emit("boomerang-thrown");
+    }
+
+    if (this.spinRemainingMs > 0) {
+      this.spinRemainingMs = Math.max(0, this.spinRemainingMs - deltaMs);
+      if (this.spinRemainingMs === 0) {
+        this.boomerangModel.finishSpin();
+        this.player.endSpin();
+        this.events.emit("spin-ended");
+      }
+    } else {
+      this.boomerangModel.update(deltaMs, {
+        x: this.player.x,
+        y: this.player.y,
+      });
+    }
+
+    this.boomerang.sync(
+      deltaMs,
+      { x: this.player.x, y: this.player.y },
+      this.aimDirection,
+    );
+    this.drawCombatGuides();
+  }
+
+  damagePlayer(amount: number, _sourceX: number, _sourceY: number): boolean {
+    return this.player.tryDamage(amount, this.time.now);
+  }
+
+  isPlayerInvulnerable(): boolean {
+    return this.player.isInvulnerable(this.time.now);
+  }
+
+  onEnergyChanged(value: number): void {
+    this.events.emit("energy-changed", value);
+  }
+
+  private drawField(): void {
+    this.add
+      .tileSprite(
+        GAMEPLAY.world.width / 2,
+        GAMEPLAY.world.height / 2,
+        GAMEPLAY.world.width,
+        GAMEPLAY.world.height,
+        "field-tile",
+      )
+      .setDepth(-10);
+
+    const markings = this.add.graphics().setDepth(-5);
+    markings.lineStyle(3, 0x76694f, 0.2);
+    for (let x = 160; x < GAMEPLAY.world.width; x += 420) {
+      markings.strokeCircle(x, 180 + ((x / 420) % 3) * 220, 44);
+      markings.lineBetween(x - 20, 70, x + 52, 96);
+    }
+    markings.lineStyle(2, 0x4d594d, 0.22);
+    markings.lineBetween(0, 70, GAMEPLAY.world.width, 70);
+    markings.lineBetween(
+      0,
+      GAMEPLAY.world.height - 70,
+      GAMEPLAY.world.width,
+      GAMEPLAY.world.height - 70,
+    );
+  }
+
+  private drawCombatGuides(): void {
+    this.aimGuide.clear();
+    this.spinRing.clear();
+
+    if (
+      this.boomerangModel.phase === "ready" &&
+      this.spinRemainingMs <= 0
+    ) {
+      const guideLength = 120;
+      this.aimGuide.lineStyle(2, 0x315c4e, 0.38);
+      this.aimGuide.lineBetween(
+        this.player.x,
+        this.player.y,
+        this.player.x + this.aimDirection.x * guideLength,
+        this.player.y + this.aimDirection.y * guideLength,
+      );
+      this.aimGuide.fillStyle(0xf0d47a, 0.9);
+      this.aimGuide.fillCircle(
+        this.player.x + this.aimDirection.x * guideLength,
+        this.player.y + this.aimDirection.y * guideLength,
+        5,
+      );
+    }
+
+    if (this.spinRemainingMs > 0) {
+      const progress = this.spinRemainingMs / GAMEPLAY.spin.durationMs;
+      this.spinRing.fillStyle(0xf3cf6c, 0.09 + (1 - progress) * 0.08);
+      this.spinRing.fillCircle(
+        this.player.x,
+        this.player.y,
+        GAMEPLAY.spin.radius,
+      );
+      this.spinRing.lineStyle(4, 0xf0c553, 0.86);
+      this.spinRing.strokeCircle(
+        this.player.x,
+        this.player.y,
+        GAMEPLAY.spin.radius,
+      );
+    }
+  }
+
+  private installDebugApi(): void {
+    const testMode =
+      import.meta.env.DEV || new URLSearchParams(location.search).has("test");
+    if (!testMode) {
+      return;
+    }
+
+    const api: GameDebugApi = {
+      snapshot: () => ({
+        playerX: this.player.x,
+        playerY: this.player.y,
+        boomerangX: this.boomerang.x,
+        boomerangY: this.boomerang.y,
+        boomerangPhase: this.boomerangModel.phase,
+        health: this.player.health.current,
+        maxHealth: this.player.health.maximum,
+        energy: this.player.abilities.energy.value,
+        maxEnergy: this.player.abilities.energy.maximum,
+        fCooldownMs: this.player.abilities.fCooldown.remainingMs,
+        dashCooldownMs: this.player.abilities.dashCooldown.remainingMs,
+        ultimateRemainingMs: this.player.abilities.ultimateRemainingMs,
+        enemyCount: 0,
+      }),
+    };
+
+    window.__GAME_DEBUG__ = api;
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (window.__GAME_DEBUG__ === api) {
+        delete window.__GAME_DEBUG__;
+      }
+    });
   }
 }
