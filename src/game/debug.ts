@@ -1,6 +1,7 @@
 import type { BoomerangPhase } from "./types";
 
 export type GameDebugSnapshot = {
+  assetMode: "atlas" | "fallback";
   playerX: number;
   playerY: number;
   boomerangX: number;

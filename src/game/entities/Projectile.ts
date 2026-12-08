@@ -1,6 +1,7 @@
 import Phaser from "phaser";
 import { GAMEPLAY } from "../config/gameplay";
 import type { Vec2 } from "../types";
+import { resolveEntityTexture } from "./asset-texture";
 
 export class Projectile extends Phaser.Physics.Arcade.Sprite {
   private readonly origin: Vec2;
@@ -12,14 +13,23 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     y: number,
     target: Vec2,
   ) {
-    super(scene, x, y, "enemy-projectile");
+    const texture = resolveEntityTexture(
+      scene,
+      "enemy-projectile",
+      "enemy-projectile",
+    );
+    super(scene, x, y, texture.key, texture.frame);
     scene.add.existing(this);
     scene.physics.add.existing(this);
     this.origin = { x, y };
 
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
-    body.setCircle(GAMEPLAY.rangedEnemy.projectileRadius, 2, 2);
+    body.setCircle(
+      GAMEPLAY.rangedEnemy.projectileRadius,
+      this.width / 2 - GAMEPLAY.rangedEnemy.projectileRadius,
+      this.height / 2 - GAMEPLAY.rangedEnemy.projectileRadius,
+    );
 
     const angle = Phaser.Math.Angle.Between(x, y, target.x, target.y);
     body.setVelocity(

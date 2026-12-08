@@ -4,5 +4,6 @@ playwright-report/
 test-results/
 *.log
 .vite/
+.cache/
 .playwright-cli/
-output/playwright/
+output/

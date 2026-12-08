@@ -7,6 +7,14 @@ export class PreloadScene extends Phaser.Scene {
     super("preload");
   }
 
+  preload(): void {
+    this.load.atlas(
+      "game-assets",
+      "assets/game-atlas.png",
+      "assets/game-atlas.json",
+    );
+  }
+
   create(): void {
     this.createFallbackTextures();
     this.scene.start("level");

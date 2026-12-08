@@ -3,6 +3,7 @@ import { GAMEPLAY } from "../config/gameplay";
 import { Cooldown } from "../core/Cooldown";
 import { EnemyBrain } from "../core/EnemyBrain";
 import type { EnemyKind, Vec2 } from "../types";
+import { resolveEntityTexture } from "./asset-texture";
 
 const textureFor = (kind: EnemyKind): string => {
   if (kind === "practice") {
@@ -38,7 +39,9 @@ export class EnemyEntity extends Phaser.Physics.Arcade.Sprite {
     x: number,
     y: number,
   ) {
-    super(scene, x, y, textureFor(kind));
+    const frame = textureFor(kind);
+    const texture = resolveEntityTexture(scene, frame, frame);
+    super(scene, x, y, texture.key, texture.frame);
     scene.add.existing(this);
     scene.physics.add.existing(this);
 
@@ -50,10 +53,13 @@ export class EnemyEntity extends Phaser.Physics.Arcade.Sprite {
     this.spawnPoint = { x, y };
 
     const radius = radiusFor(kind);
-    const textureRadius = kind === "practice" ? 24 : 22;
     const body = this.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
-    body.setCircle(radius, textureRadius - radius, textureRadius - radius);
+    body.setCircle(
+      radius,
+      this.width / 2 - radius,
+      this.height / 2 - radius,
+    );
     this.setDepth(20);
   }
 

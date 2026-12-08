@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "art_direction_brief": "docs/superpowers/specs/2026-12-08-boomerang-game-design.md#18-美术方向",
+  "generated_by": "tools/build_asset_atlas.py",
+  "created_at": "2026-12-08",
+  "atlas": {
+    "path": "public/assets/game-atlas.png",
+    "data": "public/assets/game-atlas.json",
+    "dimensions": "272x108",
+    "alpha": true,
+    "filtering": "nearest",
+    "technical_checks_passed": true,
+    "native_scale_reviewed": true,
+    "in_engine_reviewed": true
+  },
+  "assets": [
+    {
+      "id": "player",
+      "role": "player avatar",
+      "path": "public/assets/game-atlas.png#player",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "nearest"
+      },
+      "source": {
+        "kind": "deterministic-procedural",
+        "url_or_tool": "tools/build_asset_atlas.py",
+        "creator": "Project-original generated asset",
+        "created_at": "2026-12-08",
+        "license": "No third-party source asset; project owner controls distribution",
+        "attribution": "None required",
+        "prompt_or_source_record": "draw_player deterministic Python recipe"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Automated QA and browser visual review"
+      }
+    },
+    {
+      "id": "shale-crawler",
+      "role": "melee enemy",
+      "path": "public/assets/game-atlas.png#shale-crawler",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "nearest"
+      },
+      "source": {
+        "kind": "deterministic-procedural",
+        "url_or_tool": "tools/build_asset_atlas.py",
+        "creator": "Project-original generated asset",
+        "created_at": "2026-12-08",
+        "license": "No third-party source asset; project owner controls distribution",
+        "attribution": "None required",
+        "prompt_or_source_record": "draw_shale_crawler deterministic Python recipe"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Automated QA and browser visual review"
+      }
+    },
+    {
+      "id": "prism-beacon",
+      "role": "ranged enemy",
+      "path": "public/assets/game-atlas.png#prism-beacon",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "nearest"
+      },
+      "source": {
+        "kind": "deterministic-procedural",
+        "url_or_tool": "tools/build_asset_atlas.py",
+        "creator": "Project-original generated asset",
+        "created_at": "2026-12-08",
+        "license": "No third-party source asset; project owner controls distribution",
+        "attribution": "None required",
+        "prompt_or_source_record": "draw_prism_beacon deterministic Python recipe"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Automated QA and browser visual review"
+      }
+    },
+    {
+      "id": "practice-target",
+      "role": "training target",
+      "path": "public/assets/game-atlas.png#practice-target",
+      "technical": {
+        "dimensions": "64x64",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "nearest"
+      },
+      "source": {
+        "kind": "deterministic-procedural",
+        "url_or_tool": "tools/build_asset_atlas.py",
+        "creator": "Project-original generated asset",
+        "created_at": "2026-12-08",
+        "license": "No third-party source asset; project owner controls distribution",
+        "attribution": "None required",
+        "prompt_or_source_record": "draw_practice_target deterministic Python recipe"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Automated QA and browser visual review"
+      }
+    },
+    {
+      "id": "boomerang",
+      "role": "player weapon",
+      "path": "public/assets/game-atlas.png#boomerang",
+      "technical": {
+        "dimensions": "40x40",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "nearest"
+      },
+      "source": {
+        "kind": "deterministic-procedural",
+        "url_or_tool": "tools/build_asset_atlas.py",
+        "creator": "Project-original generated asset",
+        "created_at": "2026-12-08",
+        "license": "No third-party source asset; project owner controls distribution",
+        "attribution": "None required",
+        "prompt_or_source_record": "draw_boomerang deterministic Python recipe"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Automated QA and browser visual review"
+      }
+    },
+    {
+      "id": "enemy-projectile",
+      "role": "ranged enemy projectile",
+      "path": "public/assets/game-atlas.png#enemy-projectile",
+      "technical": {
+        "dimensions": "24x24",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "nearest"
+      },
+      "source": {
+        "kind": "deterministic-procedural",
+        "url_or_tool": "tools/build_asset_atlas.py",
+        "creator": "Project-original generated asset",
+        "created_at": "2026-12-08",
+        "license": "No third-party source asset; project owner controls distribution",
+        "attribution": "None required",
+        "prompt_or_source_record": "draw_projectile deterministic Python recipe"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Automated QA and browser visual review"
+      }
+    },
+    {
+      "id": "hit-spark",
+      "role": "impact feedback",
+      "path": "public/assets/game-atlas.png#hit-spark",
+      "technical": {
+        "dimensions": "32x32",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "nearest"
+      },
+      "source": {
+        "kind": "deterministic-procedural",
+        "url_or_tool": "tools/build_asset_atlas.py",
+        "creator": "Project-original generated asset",
+        "created_at": "2026-12-08",
+        "license": "No third-party source asset; project owner controls distribution",
+        "attribution": "None required",
+        "prompt_or_source_record": "draw_spark deterministic Python recipe"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Automated QA and browser visual review"
+      }
+    },
+    {
+      "id": "catch-spark",
+      "role": "boomerang catch feedback",
+      "path": "public/assets/game-atlas.png#catch-spark",
+      "technical": {
+        "dimensions": "32x32",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "nearest"
+      },
+      "source": {
+        "kind": "deterministic-procedural",
+        "url_or_tool": "tools/build_asset_atlas.py",
+        "creator": "Project-original generated asset",
+        "created_at": "2026-12-08",
+        "license": "No third-party source asset; project owner controls distribution",
+        "attribution": "None required",
+        "prompt_or_source_record": "draw_spark deterministic Python recipe"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Automated QA and browser visual review"
+      }
+    },
+    {
+      "id": "death-burst",
+      "role": "enemy defeat feedback",
+      "path": "public/assets/game-atlas.png#death-burst",
+      "technical": {
+        "dimensions": "32x32",
+        "alpha": true,
+        "anchor": "center",
+        "frames": 1,
+        "filtering": "nearest"
+      },
+      "source": {
+        "kind": "deterministic-procedural",
+        "url_or_tool": "tools/build_asset_atlas.py",
+        "creator": "Project-original generated asset",
+        "created_at": "2026-12-08",
+        "license": "No third-party source asset; project owner controls distribution",
+        "attribution": "None required",
+        "prompt_or_source_record": "draw_spark deterministic Python recipe"
+      },
+      "verification": {
+        "native_scale_reviewed": true,
+        "in_engine_reviewed": true,
+        "technical_checks_passed": true,
+        "approved_by": "Automated QA and browser visual review"
+      }
+    }
+  ]
+}

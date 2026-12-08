@@ -805,6 +805,12 @@ export class LevelScene extends Phaser.Scene {
 
     const api: GameDebugApi = {
       snapshot: () => ({
+        assetMode:
+          this.textures.exists("game-assets") &&
+          this.textures.get("game-assets").has("player") &&
+          this.textures.get("game-assets").has("boomerang")
+            ? "atlas"
+            : "fallback",
         playerX: this.player.x,
         playerY: this.player.y,
         boomerangX: this.boomerang.x,

@@ -15,6 +15,10 @@ event boundary keeps HUD and tutorial UI independent from gameplay state.
 **Tech Stack:** TypeScript 7.0.2, Vite 8.4.1, Phaser 4.2.1, Vitest 5.1.2,
 Playwright 1.65.2, pnpm 11.19.0.
 
+> **Execution status:** Complete on 2026-12-08. The task checkboxes below are
+> retained as the original execution plan; final verification evidence is
+> recorded in the project README and managed task state.
+
 ## Global Constraints
 
 - All files stay under `E:\GPTWorkPlace\boomerang-game`.

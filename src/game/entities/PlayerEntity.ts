@@ -3,6 +3,7 @@ import { GAMEPLAY } from "../config/gameplay";
 import { AbilityModel } from "../core/AbilityModel";
 import { PlayerHealth } from "../core/PlayerHealth";
 import type { Vec2 } from "../types";
+import { resolveEntityTexture } from "./asset-texture";
 
 const normalise = (vector: Vec2): Vec2 | null => {
   const length = Math.hypot(vector.x, vector.y);
@@ -22,7 +23,8 @@ export class PlayerEntity extends Phaser.Physics.Arcade.Sprite {
   private movementLocked = false;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
-    super(scene, x, y, "player");
+    const texture = resolveEntityTexture(scene, "player", "player");
+    super(scene, x, y, texture.key, texture.frame);
     scene.add.existing(this);
     scene.physics.add.existing(this);
 
@@ -30,8 +32,8 @@ export class PlayerEntity extends Phaser.Physics.Arcade.Sprite {
     body.setAllowGravity(false);
     body.setCircle(
       GAMEPLAY.player.collisionRadius,
-      24 - GAMEPLAY.player.collisionRadius,
-      24 - GAMEPLAY.player.collisionRadius,
+      this.width / 2 - GAMEPLAY.player.collisionRadius,
+      this.height / 2 - GAMEPLAY.player.collisionRadius,
     );
 
     this.setCollideWorldBounds(true);

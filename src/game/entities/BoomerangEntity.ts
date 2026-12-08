@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { GAMEPLAY } from "../config/gameplay";
 import type { BoomerangModel } from "../core/BoomerangModel";
 import type { Vec2 } from "../types";
+import { resolveEntityTexture } from "./asset-texture";
 
 export class BoomerangEntity extends Phaser.Physics.Arcade.Sprite {
   private visualAngle = 0;
@@ -10,7 +11,8 @@ export class BoomerangEntity extends Phaser.Physics.Arcade.Sprite {
     scene: Phaser.Scene,
     readonly model: BoomerangModel,
   ) {
-    super(scene, 0, 0, "boomerang");
+    const texture = resolveEntityTexture(scene, "boomerang", "boomerang");
+    super(scene, 0, 0, texture.key, texture.frame);
     scene.add.existing(this);
     scene.physics.add.existing(this);
 
@@ -18,8 +20,8 @@ export class BoomerangEntity extends Phaser.Physics.Arcade.Sprite {
     body.setAllowGravity(false);
     body.setCircle(
       GAMEPLAY.boomerang.collisionRadius,
-      16 - GAMEPLAY.boomerang.collisionRadius,
-      16 - GAMEPLAY.boomerang.collisionRadius,
+      this.width / 2 - GAMEPLAY.boomerang.collisionRadius,
+      this.height / 2 - GAMEPLAY.boomerang.collisionRadius,
     );
     this.setDepth(28);
     this.updateBodyState(false);

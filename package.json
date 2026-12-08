@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "assets:build": "python tools/build_asset_atlas.py",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
