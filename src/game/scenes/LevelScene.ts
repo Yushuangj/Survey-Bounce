@@ -3,9 +3,11 @@ import { GAMEPLAY } from "../config/gameplay";
 import { BoomerangModel } from "../core/BoomerangModel";
 import type { GameDebugApi } from "../debug";
 import { BoomerangEntity } from "../entities/BoomerangEntity";
+import { EnemyEntity } from "../entities/EnemyEntity";
 import { PlayerEntity } from "../entities/PlayerEntity";
+import { Projectile } from "../entities/Projectile";
 import { InputController } from "../systems/InputController";
-import type { Vec2 } from "../types";
+import type { EnemyKind, Vec2 } from "../types";
 
 const normalise = (vector: Vec2, fallback: Vec2): Vec2 => {
   const length = Math.hypot(vector.x, vector.y);
@@ -25,6 +27,10 @@ export class LevelScene extends Phaser.Scene {
   private aimGuide!: Phaser.GameObjects.Graphics;
   private spinRing!: Phaser.GameObjects.Graphics;
   private spinRemainingMs = 0;
+  private enemies!: Phaser.Physics.Arcade.Group;
+  private projectiles!: Phaser.Physics.Arcade.Group;
+  private enemySequence = 0;
+  private readonly spinDamagedEnemyIds = new Set<number>();
 
   constructor() {
     super("level");
@@ -50,6 +56,9 @@ export class LevelScene extends Phaser.Scene {
     this.boomerangModel.reset({ x: this.player.x, y: this.player.y });
     this.boomerang = new BoomerangEntity(this, this.boomerangModel);
     this.inputController = new InputController(this);
+    this.enemies = this.physics.add.group();
+    this.projectiles = this.physics.add.group();
+    this.registerCombatOverlaps();
 
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
     this.cameras.main.setDeadzone(120, 70);
@@ -110,6 +119,7 @@ export class LevelScene extends Phaser.Scene {
       this.player.abilities.consumeF();
       this.player.beginSpin();
       this.spinRemainingMs = GAMEPLAY.spin.durationMs;
+      this.spinDamagedEnemyIds.clear();
       this.events.emit("spin-started");
     }
 
@@ -126,6 +136,7 @@ export class LevelScene extends Phaser.Scene {
     }
 
     if (this.spinRemainingMs > 0) {
+      this.applySpinDamage();
       this.spinRemainingMs = Math.max(0, this.spinRemainingMs - deltaMs);
       if (this.spinRemainingMs === 0) {
         this.boomerangModel.finishSpin();
@@ -139,6 +150,8 @@ export class LevelScene extends Phaser.Scene {
       });
     }
 
+    this.updateEnemies(deltaMs);
+    this.updateProjectiles(deltaMs);
     this.boomerang.sync(
       deltaMs,
       { x: this.player.x, y: this.player.y },
@@ -183,6 +196,186 @@ export class LevelScene extends Phaser.Scene {
       GAMEPLAY.world.height - 70,
       GAMEPLAY.world.width,
       GAMEPLAY.world.height - 70,
+    );
+  }
+
+  private registerCombatOverlaps(): void {
+    this.physics.add.overlap(
+      this.boomerang,
+      this.enemies,
+      (_boomerang, enemyObject) => {
+        this.handleBoomerangEnemy(enemyObject as EnemyEntity);
+      },
+    );
+
+    this.physics.add.overlap(
+      this.player,
+      this.enemies,
+      (_player, enemyObject) => {
+        const enemy = enemyObject as EnemyEntity;
+        if (enemy.isAlive) {
+          this.damagePlayer(GAMEPLAY.meleeEnemy.damage, enemy.x, enemy.y);
+        }
+      },
+    );
+
+    this.physics.add.overlap(
+      this.player,
+      this.projectiles,
+      (_player, projectileObject) => {
+        const projectile = projectileObject as Projectile;
+        if (!projectile.active) {
+          return;
+        }
+        projectile.expire();
+        this.damagePlayer(
+          GAMEPLAY.rangedEnemy.damage,
+          projectile.x,
+          projectile.y,
+        );
+      },
+    );
+  }
+
+  private updateEnemies(deltaMs: number): void {
+    for (const child of this.enemies.getChildren()) {
+      const enemy = child as EnemyEntity;
+      if (!enemy.isAlive) {
+        continue;
+      }
+
+      enemy.updateAi(
+        deltaMs,
+        { x: this.player.x, y: this.player.y },
+        (attacker) => this.performEnemyAttack(attacker),
+      );
+    }
+  }
+
+  private updateProjectiles(deltaMs: number): void {
+    for (const child of this.projectiles.getChildren()) {
+      const projectile = child as Projectile;
+      if (projectile.active) {
+        projectile.updateFlight(deltaMs);
+      }
+    }
+  }
+
+  private handleBoomerangEnemy(enemy: EnemyEntity): void {
+    if (
+      !enemy.isAlive ||
+      !this.boomerangModel.canDamage(enemy.id, this.time.now)
+    ) {
+      return;
+    }
+
+    this.boomerangModel.markDamaged(enemy.id, this.time.now);
+    this.damageEnemy(enemy, GAMEPLAY.boomerang.damage);
+  }
+
+  private applySpinDamage(): void {
+    for (const child of this.enemies.getChildren()) {
+      const enemy = child as EnemyEntity;
+      if (
+        !enemy.isAlive ||
+        this.spinDamagedEnemyIds.has(enemy.id) ||
+        Phaser.Math.Distance.Between(
+          this.player.x,
+          this.player.y,
+          enemy.x,
+          enemy.y,
+        ) >
+          GAMEPLAY.spin.radius + 18
+      ) {
+        continue;
+      }
+
+      this.spinDamagedEnemyIds.add(enemy.id);
+      this.damageEnemy(enemy, GAMEPLAY.spin.damage);
+    }
+  }
+
+  private damageEnemy(enemy: EnemyEntity, amount: number): void {
+    const actualDamage = enemy.takeDamage(amount);
+    if (actualDamage <= 0) {
+      return;
+    }
+
+    this.player.abilities.addActualDamage(actualDamage);
+    this.onEnergyChanged(this.player.abilities.energy.value);
+    this.events.emit("enemy-damaged", {
+      id: enemy.id,
+      damage: actualDamage,
+      defeated: !enemy.isAlive,
+    });
+  }
+
+  private performEnemyAttack(enemy: EnemyEntity): void {
+    if (!enemy.isAlive) {
+      return;
+    }
+
+    if (enemy.kind === "melee") {
+      const distance = Phaser.Math.Distance.Between(
+        enemy.x,
+        enemy.y,
+        this.player.x,
+        this.player.y,
+      );
+      if (distance <= GAMEPLAY.meleeEnemy.attackRange + 6) {
+        this.damagePlayer(GAMEPLAY.meleeEnemy.damage, enemy.x, enemy.y);
+      }
+      return;
+    }
+
+    if (enemy.kind !== "ranged") {
+      return;
+    }
+
+    const projectile = new Projectile(
+      this,
+      enemy.x,
+      enemy.y,
+      { x: this.player.x, y: this.player.y },
+    );
+    this.projectiles.add(projectile);
+  }
+
+  private spawnEnemy(kind: EnemyKind, x: number, y: number): EnemyEntity {
+    const enemy = new EnemyEntity(this, ++this.enemySequence, kind, x, y);
+    this.enemies.add(enemy);
+    return enemy;
+  }
+
+  private prepareSpinScenario(): void {
+    for (const child of this.enemies.getChildren()) {
+      child.destroy();
+    }
+    for (const child of this.projectiles.getChildren()) {
+      child.destroy();
+    }
+    this.enemies.clear(false, false);
+    this.projectiles.clear(false, false);
+    this.spinDamagedEnemyIds.clear();
+    this.spinRemainingMs = 0;
+    this.player.endSpin();
+    this.player.health.reset();
+    this.player.abilities.reset();
+    this.player.setPosition(300, GAMEPLAY.world.height / 2);
+    (this.player.body as Phaser.Physics.Arcade.Body).reset(
+      this.player.x,
+      this.player.y,
+    );
+    this.boomerangModel.reset({ x: this.player.x, y: this.player.y });
+    this.spawnEnemy(
+      "practice",
+      this.player.x + 72,
+      this.player.y,
+    );
+    this.boomerangModel.throwAt(
+      { x: this.player.x, y: this.player.y },
+      { x: 0, y: -1 },
+      this.time.now,
     );
   }
 
@@ -248,8 +441,24 @@ export class LevelScene extends Phaser.Scene {
         fCooldownMs: this.player.abilities.fCooldown.remainingMs,
         dashCooldownMs: this.player.abilities.dashCooldown.remainingMs,
         ultimateRemainingMs: this.player.abilities.ultimateRemainingMs,
-        enemyCount: 0,
+        enemyCount: this.enemies
+          .getChildren()
+          .filter((child) => (child as EnemyEntity).isAlive).length,
+        enemyHp:
+          (this.enemies
+            .getChildren()
+            .find((child) => (child as EnemyEntity).isAlive) as
+            | EnemyEntity
+            | undefined)?.health ?? 0,
+        projectileCount: this.projectiles
+          .getChildren()
+          .filter((child) => child.active).length,
       }),
+      startScenario: (name) => {
+        if (name === "spin-hit") {
+          this.prepareSpinScenario();
+        }
+      },
     };
 
     window.__GAME_DEBUG__ = api;

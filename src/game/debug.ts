@@ -14,10 +14,13 @@ export type GameDebugSnapshot = {
   dashCooldownMs: number;
   ultimateRemainingMs: number;
   enemyCount: number;
+  enemyHp: number;
+  projectileCount: number;
 };
 
 export type GameDebugApi = {
   snapshot(): GameDebugSnapshot;
+  startScenario(name: "spin-hit"): void;
 };
 
 declare global {
