@@ -6,8 +6,18 @@ import { BoomerangEntity } from "../entities/BoomerangEntity";
 import { EnemyEntity } from "../entities/EnemyEntity";
 import { PlayerEntity } from "../entities/PlayerEntity";
 import { Projectile } from "../entities/Projectile";
+import { AudioController } from "../systems/AudioController";
+import {
+  countEnemies,
+  EncounterDirector,
+} from "../systems/EncounterDirector";
 import { InputController } from "../systems/InputController";
-import type { EnemyKind, Vec2 } from "../types";
+import {
+  TutorialDirector,
+  type TutorialCard,
+} from "../systems/TutorialDirector";
+import type { EnemyKind, RunResult, Vec2 } from "../types";
+import type { HudState } from "../ui/hud-state";
 
 const normalise = (vector: Vec2, fallback: Vec2): Vec2 => {
   const length = Math.hypot(vector.x, vector.y);
@@ -23,6 +33,9 @@ export class LevelScene extends Phaser.Scene {
   private boomerangModel!: BoomerangModel;
   private boomerang!: BoomerangEntity;
   private inputController!: InputController;
+  private encounterDirector!: EncounterDirector;
+  private tutorialDirector!: TutorialDirector;
+  private audio!: AudioController;
   private aimDirection: Vec2 = { x: 1, y: 0 };
   private aimGuide!: Phaser.GameObjects.Graphics;
   private spinRing!: Phaser.GameObjects.Graphics;
@@ -31,12 +44,46 @@ export class LevelScene extends Phaser.Scene {
   private projectiles!: Phaser.Physics.Arcade.Group;
   private enemySequence = 0;
   private readonly spinDamagedEnemyIds = new Set<number>();
+  private readonly enemyById = new Map<number, EnemyEntity>();
+  private readonly zoneEnemyIds = new Map<string, Set<number>>();
+  private defeatedEnemies = 0;
+  private elapsedMs = 0;
+  private damageTaken = 0;
+  private ultimateUses = 0;
+  private movementTutorialDistance = 0;
+  private aimTutorialThrowIssued = false;
+  private ultimateWasActive = false;
+  private zoneOneThrowSeen = false;
+  private paused = false;
+  private levelEnded = false;
+  private usingDebugScenario = false;
 
   constructor() {
     super("level");
   }
 
+  init(): void {
+    this.aimDirection = { x: 1, y: 0 };
+    this.spinRemainingMs = 0;
+    this.enemySequence = 0;
+    this.spinDamagedEnemyIds.clear();
+    this.enemyById.clear();
+    this.zoneEnemyIds.clear();
+    this.defeatedEnemies = 0;
+    this.elapsedMs = 0;
+    this.damageTaken = 0;
+    this.ultimateUses = 0;
+    this.movementTutorialDistance = 0;
+    this.aimTutorialThrowIssued = false;
+    this.ultimateWasActive = false;
+    this.zoneOneThrowSeen = false;
+    this.paused = false;
+    this.levelEnded = false;
+    this.usingDebugScenario = false;
+  }
+
   create(): void {
+    this.setGameStatus("playing");
     this.physics.world.setBounds(
       0,
       0,
@@ -55,17 +102,28 @@ export class LevelScene extends Phaser.Scene {
     this.boomerangModel = new BoomerangModel();
     this.boomerangModel.reset({ x: this.player.x, y: this.player.y });
     this.boomerang = new BoomerangEntity(this, this.boomerangModel);
-    this.inputController = new InputController(this);
     this.enemies = this.physics.add.group();
     this.projectiles = this.physics.add.group();
-    this.registerCombatOverlaps();
+    this.inputController = new InputController(this);
+    this.audio = new AudioController();
+    this.encounterDirector = new EncounterDirector();
+    this.tutorialDirector = new TutorialDirector((cards) => {
+      this.events.emit("tutorial-state", cards);
+    });
 
+    this.registerCombatOverlaps();
     this.cameras.main.startFollow(this.player, true, 0.12, 0.12);
     this.cameras.main.setDeadzone(120, 70);
-
     this.aimGuide = this.add.graphics().setDepth(22);
     this.spinRing = this.add.graphics().setDepth(24);
+
+    this.events.on("hud-ready", this.emitUiState, this);
+    window.addEventListener("blur", this.handleWindowBlur);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.handleShutdown, this);
+
     this.installDebugApi();
+    this.tutorialDirector.request("move");
+    this.updateEncounters();
 
     if (!this.scene.isActive("hud")) {
       this.scene.launch("hud");
@@ -73,6 +131,20 @@ export class LevelScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    if (this.levelEnded) {
+      return;
+    }
+
+    if (this.inputController.isPausePressed()) {
+      this.setPaused(!this.paused);
+    }
+
+    if (this.paused) {
+      this.inputController.clearPendingActions();
+      this.emitHudState();
+      return;
+    }
+
     const deltaMs = Math.min(50, Math.max(0, delta));
     const now = this.time.now;
     const movement = this.inputController.movementVector();
@@ -91,7 +163,17 @@ export class LevelScene extends Phaser.Scene {
       this.aimDirection,
     );
 
+    this.elapsedMs += deltaMs;
+    const ultimateAtFrameStart = this.player.abilities.isUltimateActive;
     this.player.step(deltaMs, movement);
+    this.updateMovementTutorial(movement, deltaMs);
+    this.updateEncounterTutorials();
+
+    if (ultimateAtFrameStart && !this.player.abilities.isUltimateActive) {
+      this.audio.play("ultimateEnd");
+      this.events.emit("ultimate-ended");
+    }
+    this.ultimateWasActive = this.player.abilities.isUltimateActive;
     this.boomerangModel.setSpeedMultiplier(
       this.player.abilities.isUltimateActive
         ? GAMEPLAY.ultimate.boomerangSpeedMultiplier
@@ -99,11 +181,17 @@ export class LevelScene extends Phaser.Scene {
     );
 
     if (requests.ultimate && this.player.abilities.activateUltimate()) {
+      this.ultimateUses += 1;
+      this.ultimateWasActive = true;
+      this.audio.play("ultimateStart");
+      this.tutorialDirector.complete("ultimate");
       this.events.emit("ultimate-started");
     }
 
-    if (requests.dash) {
-      this.player.startDash(movement, this.aimDirection);
+    if (requests.dash && this.player.startDash(movement, this.aimDirection)) {
+      this.audio.play("dash");
+      this.tutorialDirector.complete("dash");
+      this.events.emit("player-dashed");
     }
 
     if (
@@ -120,9 +208,12 @@ export class LevelScene extends Phaser.Scene {
       this.player.beginSpin();
       this.spinRemainingMs = GAMEPLAY.spin.durationMs;
       this.spinDamagedEnemyIds.clear();
+      this.audio.play("spin");
+      this.tutorialDirector.complete("spin");
       this.events.emit("spin-started");
     }
 
+    const phaseBeforeUpdate = this.boomerangModel.phase;
     if (
       this.spinRemainingMs <= 0 &&
       requests.throw &&
@@ -132,6 +223,9 @@ export class LevelScene extends Phaser.Scene {
         now,
       )
     ) {
+      this.aimTutorialThrowIssued = true;
+      this.audio.play("throw");
+      this.handleBoomerangThrown();
       this.events.emit("boomerang-thrown");
     }
 
@@ -150,6 +244,19 @@ export class LevelScene extends Phaser.Scene {
       });
     }
 
+    if (
+      (phaseBeforeUpdate === "outbound" ||
+        phaseBeforeUpdate === "returning") &&
+      this.boomerangModel.phase === "ready"
+    ) {
+      this.audio.play("catch");
+      if (this.aimTutorialThrowIssued) {
+        this.tutorialDirector.complete("aim");
+      }
+      this.events.emit("boomerang-caught");
+    }
+
+    this.updateEncounters();
     this.updateEnemies(deltaMs);
     this.updateProjectiles(deltaMs);
     this.boomerang.sync(
@@ -158,10 +265,31 @@ export class LevelScene extends Phaser.Scene {
       this.aimDirection,
     );
     this.drawCombatGuides();
+    this.emitHudState();
   }
 
   damagePlayer(amount: number, _sourceX: number, _sourceY: number): boolean {
-    return this.player.tryDamage(amount, this.time.now);
+    if (this.levelEnded) {
+      return false;
+    }
+
+    const accepted = this.player.tryDamage(amount, this.time.now);
+    if (!accepted) {
+      return false;
+    }
+
+    this.damageTaken += 1;
+    this.audio.play("playerDamage");
+    this.events.emit("player-damaged", this.player.health.current);
+
+    if (!this.matchesReducedMotion()) {
+      this.cameras.main.shake(90, 0.0025);
+    }
+
+    if (this.player.health.current <= 0) {
+      this.finishLevel(false);
+    }
+    return true;
   }
 
   isPlayerInvulnerable(): boolean {
@@ -169,34 +297,70 @@ export class LevelScene extends Phaser.Scene {
   }
 
   onEnergyChanged(value: number): void {
+    if (value >= GAMEPLAY.ultimate.maxEnergy) {
+      this.tutorialDirector.request("ultimate");
+    }
     this.events.emit("energy-changed", value);
   }
 
-  private drawField(): void {
-    this.add
-      .tileSprite(
-        GAMEPLAY.world.width / 2,
-        GAMEPLAY.world.height / 2,
-        GAMEPLAY.world.width,
-        GAMEPLAY.world.height,
-        "field-tile",
-      )
-      .setDepth(-10);
+  private updateMovementTutorial(movement: Vec2, deltaMs: number): void {
+    this.movementTutorialDistance +=
+      Math.hypot(movement.x, movement.y) *
+      (GAMEPLAY.player.moveSpeed * deltaMs) /
+      1000;
 
-    const markings = this.add.graphics().setDepth(-5);
-    markings.lineStyle(3, 0x76694f, 0.2);
-    for (let x = 160; x < GAMEPLAY.world.width; x += 420) {
-      markings.strokeCircle(x, 180 + ((x / 420) % 3) * 220, 44);
-      markings.lineBetween(x - 20, 70, x + 52, 96);
+    if (this.movementTutorialDistance >= 24) {
+      this.tutorialDirector.request("aim");
     }
-    markings.lineStyle(2, 0x4d594d, 0.22);
-    markings.lineBetween(0, 70, GAMEPLAY.world.width, 70);
-    markings.lineBetween(
-      0,
-      GAMEPLAY.world.height - 70,
-      GAMEPLAY.world.width,
-      GAMEPLAY.world.height - 70,
-    );
+    if (this.movementTutorialDistance >= 120) {
+      this.tutorialDirector.complete("move");
+    }
+  }
+
+  private updateEncounterTutorials(): void {
+    if (this.encounterDirector.isZoneSpawned("zone-3")) {
+      this.tutorialDirector.request("ranged");
+    }
+  }
+
+  private updateEncounters(): void {
+    if (this.usingDebugScenario) {
+      return;
+    }
+
+    for (const request of this.encounterDirector.update(this.player.x)) {
+      this.spawnEnemy(
+        request.kind,
+        request.x,
+        request.y,
+        request.zoneId,
+      );
+    }
+  }
+
+  private spawnEnemy(
+    kind: EnemyKind,
+    x: number,
+    y: number,
+    zoneId: string,
+  ): EnemyEntity {
+    const enemy = new EnemyEntity(this, ++this.enemySequence, kind, x, y);
+    this.enemies.add(enemy);
+    this.enemyById.set(enemy.id, enemy);
+    const zoneEnemies = this.zoneEnemyIds.get(zoneId) ?? new Set<number>();
+    zoneEnemies.add(enemy.id);
+    this.zoneEnemyIds.set(zoneId, zoneEnemies);
+    return enemy;
+  }
+
+  private handleBoomerangThrown(): void {
+    if (
+      this.encounterDirector.isZoneSpawned("zone-1") &&
+      !this.zoneOneThrowSeen
+    ) {
+      this.zoneOneThrowSeen = true;
+      this.tutorialDirector.request("spin");
+    }
   }
 
   private registerCombatOverlaps(): void {
@@ -249,6 +413,9 @@ export class LevelScene extends Phaser.Scene {
         { x: this.player.x, y: this.player.y },
         (attacker) => this.performEnemyAttack(attacker),
       );
+      if (enemy.consumeWindupStarted()) {
+        this.audio.play("enemyWindup");
+      }
     }
   }
 
@@ -270,6 +437,7 @@ export class LevelScene extends Phaser.Scene {
     }
 
     this.boomerangModel.markDamaged(enemy.id, this.time.now);
+    this.audio.play("hit");
     this.damageEnemy(enemy, GAMEPLAY.boomerang.damage);
   }
 
@@ -303,11 +471,55 @@ export class LevelScene extends Phaser.Scene {
 
     this.player.abilities.addActualDamage(actualDamage);
     this.onEnergyChanged(this.player.abilities.energy.value);
+    const defeated = !enemy.isAlive;
     this.events.emit("enemy-damaged", {
       id: enemy.id,
       damage: actualDamage,
-      defeated: !enemy.isAlive,
+      defeated,
     });
+
+    if (!defeated) {
+      return;
+    }
+
+    this.defeatedEnemies += 1;
+    this.audio.play("enemyDeath");
+    if (enemy.kind === "practice") {
+      this.tutorialDirector.request("dash");
+    }
+    this.handleZoneClear(enemy.id);
+
+    if (
+      !this.usingDebugScenario &&
+      this.encounterDirector.allZonesSpawned &&
+      this.defeatedEnemies >= countEnemies().total
+    ) {
+      this.finishLevel(true);
+    }
+  }
+
+  private handleZoneClear(enemyId: number): void {
+    for (const [zoneId, ids] of this.zoneEnemyIds) {
+      if (!ids.has(enemyId)) {
+        continue;
+      }
+
+      const cleared = [...ids].every((id) => {
+        const enemy = this.enemyById.get(id);
+        return !enemy || !enemy.isAlive;
+      });
+      if (!cleared) {
+        return;
+      }
+
+      if (zoneId === "zone-1") {
+        this.tutorialDirector.complete("spin");
+      } else if (zoneId === "zone-3") {
+        this.tutorialDirector.complete("ranged");
+      }
+      this.events.emit("encounter-cleared", zoneId);
+      return;
+    }
   }
 
   private performEnemyAttack(enemy: EnemyEntity): void {
@@ -339,44 +551,46 @@ export class LevelScene extends Phaser.Scene {
       { x: this.player.x, y: this.player.y },
     );
     this.projectiles.add(projectile);
+    this.audio.play("enemyShot");
   }
 
-  private spawnEnemy(kind: EnemyKind, x: number, y: number): EnemyEntity {
-    const enemy = new EnemyEntity(this, ++this.enemySequence, kind, x, y);
-    this.enemies.add(enemy);
-    return enemy;
-  }
+  private drawField(): void {
+    this.add
+      .tileSprite(
+        GAMEPLAY.world.width / 2,
+        GAMEPLAY.world.height / 2,
+        GAMEPLAY.world.width,
+        GAMEPLAY.world.height,
+        "field-tile",
+      )
+      .setDepth(-10);
 
-  private prepareSpinScenario(): void {
-    for (const child of this.enemies.getChildren()) {
-      child.destroy();
+    const markings = this.add.graphics().setDepth(-5);
+    markings.lineStyle(3, 0x76694f, 0.2);
+    for (let x = 160; x < GAMEPLAY.world.width; x += 420) {
+      markings.strokeCircle(x, 180 + ((x / 420) % 3) * 220, 44);
+      markings.lineBetween(x - 20, 70, x + 52, 96);
     }
-    for (const child of this.projectiles.getChildren()) {
-      child.destroy();
+    markings.lineStyle(2, 0x4d594d, 0.22);
+    markings.lineBetween(0, 70, GAMEPLAY.world.width, 70);
+    markings.lineBetween(
+      0,
+      GAMEPLAY.world.height - 70,
+      GAMEPLAY.world.width,
+      GAMEPLAY.world.height - 70,
+    );
+
+    for (const centerX of [500, 1000, 1550, 2150, 2750, 3300, 3950]) {
+      this.add
+        .text(centerX - 52, 175, `样点 ${String(centerX).padStart(4, "0")}`, {
+          fontFamily: '"Microsoft YaHei", sans-serif',
+          fontSize: "14px",
+          color: "#696652",
+          backgroundColor: "#e6dcc2b8",
+          padding: { x: 7, y: 4 },
+        })
+        .setDepth(-4);
     }
-    this.enemies.clear(false, false);
-    this.projectiles.clear(false, false);
-    this.spinDamagedEnemyIds.clear();
-    this.spinRemainingMs = 0;
-    this.player.endSpin();
-    this.player.health.reset();
-    this.player.abilities.reset();
-    this.player.setPosition(300, GAMEPLAY.world.height / 2);
-    (this.player.body as Phaser.Physics.Arcade.Body).reset(
-      this.player.x,
-      this.player.y,
-    );
-    this.boomerangModel.reset({ x: this.player.x, y: this.player.y });
-    this.spawnEnemy(
-      "practice",
-      this.player.x + 72,
-      this.player.y,
-    );
-    this.boomerangModel.throwAt(
-      { x: this.player.x, y: this.player.y },
-      { x: 0, y: -1 },
-      this.time.now,
-    );
   }
 
   private drawCombatGuides(): void {
@@ -420,6 +634,168 @@ export class LevelScene extends Phaser.Scene {
     }
   }
 
+  private emitUiState(): void {
+    this.events.emit("tutorial-state", this.tutorialDirector.cards);
+    this.events.emit("paused-state", this.paused);
+    this.emitHudState();
+  }
+
+  private emitHudState(): void {
+    if (!this.player) {
+      return;
+    }
+
+    const state: HudState = {
+      health: this.player.health.current,
+      maxHealth: this.player.health.maximum,
+      energy: this.player.abilities.energy.value,
+      maxEnergy: this.player.abilities.energy.maximum,
+      fCooldownMs: this.player.abilities.fCooldown.remainingMs,
+      dashCooldownMs: this.player.abilities.dashCooldown.remainingMs,
+      ultimateRemainingMs: this.player.abilities.ultimateRemainingMs,
+      enemiesRemaining: this.usingDebugScenario
+        ? Math.max(0, 1 - this.defeatedEnemies)
+        : Math.max(0, countEnemies().total - this.defeatedEnemies),
+      elapsedMs: this.elapsedMs,
+      boomerangReady: this.boomerangModel.phase === "ready",
+      paused: this.paused,
+    };
+    this.events.emit("hud-update", state);
+  }
+
+  private setPaused(paused: boolean): void {
+    if (this.levelEnded || this.paused === paused) {
+      return;
+    }
+
+    this.paused = paused;
+    this.inputController.clearPendingActions();
+    if (paused) {
+      this.physics.world.pause();
+      this.tweens.pauseAll();
+    } else {
+      this.physics.world.resume();
+      this.tweens.resumeAll();
+    }
+    this.events.emit("paused-state", paused);
+    this.emitHudState();
+  }
+
+  private finishLevel(victory: boolean): void {
+    if (this.levelEnded) {
+      return;
+    }
+
+    this.levelEnded = true;
+    this.physics.world.pause();
+    this.tutorialDirector.complete("ultimate");
+    this.audio.play(victory ? "victory" : "defeat");
+    this.setGameStatus(victory ? "victory" : "defeat");
+
+    const result: RunResult = {
+      outcome: victory ? "victory" : "defeat",
+      elapsedMs: this.elapsedMs,
+      damageTaken: this.damageTaken,
+      ultimateUses: this.ultimateUses,
+      defeatedEnemies: this.defeatedEnemies,
+      totalEnemies: countEnemies().total,
+    };
+    this.scene.stop("hud");
+    this.scene.start("result", result);
+  }
+
+  private prepareSpinScenario(): void {
+    this.usingDebugScenario = true;
+    this.clearEnemiesAndProjectiles();
+    this.tutorialDirector.completeAll();
+    this.spinDamagedEnemyIds.clear();
+    this.spinRemainingMs = 0;
+    this.player.endSpin();
+    this.player.health.reset();
+    this.player.abilities.reset();
+    this.player.setPosition(300, GAMEPLAY.world.height / 2);
+    (this.player.body as Phaser.Physics.Arcade.Body).reset(
+      this.player.x,
+      this.player.y,
+    );
+    this.boomerangModel.reset({ x: this.player.x, y: this.player.y });
+    this.spawnEnemy(
+      "practice",
+      this.player.x + 72,
+      this.player.y,
+      "scenario",
+    );
+    this.boomerangModel.throwAt(
+      { x: this.player.x, y: this.player.y },
+      { x: 0, y: -1 },
+      this.time.now,
+    );
+  }
+
+  private prepareThrowScenario(): void {
+    this.usingDebugScenario = true;
+    this.clearEnemiesAndProjectiles();
+    this.tutorialDirector.completeAll();
+    this.spinRemainingMs = 0;
+    this.player.endSpin();
+    this.player.health.reset();
+    this.player.abilities.reset();
+    this.player.setPosition(300, GAMEPLAY.world.height / 2);
+    (this.player.body as Phaser.Physics.Arcade.Body).reset(
+      this.player.x,
+      this.player.y,
+    );
+    this.boomerangModel.reset({ x: this.player.x, y: this.player.y });
+    this.spawnEnemy(
+      "practice",
+      this.player.x + 180,
+      this.player.y,
+      "scenario",
+    );
+  }
+
+  private completeLevelForTest(): void {
+    this.usingDebugScenario = false;
+    for (const request of this.encounterDirector.forceSpawnRemaining()) {
+      this.spawnEnemy(
+        request.kind,
+        request.x,
+        request.y,
+        request.zoneId,
+      );
+    }
+
+    for (const child of [...this.enemies.getChildren()]) {
+      const enemy = child as EnemyEntity;
+      if (enemy.isAlive) {
+        this.damageEnemy(enemy, 999);
+      }
+    }
+  }
+
+  private defeatForTest(): void {
+    if (this.levelEnded) {
+      return;
+    }
+    this.player.health.reset();
+    this.player.health.tryDamage(GAMEPLAY.player.maxHealth, this.time.now);
+    this.damageTaken = GAMEPLAY.player.maxHealth;
+    this.finishLevel(false);
+  }
+
+  private clearEnemiesAndProjectiles(): void {
+    for (const child of this.enemies.getChildren()) {
+      child.destroy();
+    }
+    for (const child of this.projectiles.getChildren()) {
+      child.destroy();
+    }
+    this.enemies.clear(false, false);
+    this.projectiles.clear(false, false);
+    this.enemyById.clear();
+    this.zoneEnemyIds.clear();
+  }
+
   private installDebugApi(): void {
     const testMode =
       import.meta.env.DEV || new URLSearchParams(location.search).has("test");
@@ -453,11 +829,20 @@ export class LevelScene extends Phaser.Scene {
         projectileCount: this.projectiles
           .getChildren()
           .filter((child) => child.active).length,
+        paused: this.paused,
       }),
       startScenario: (name) => {
         if (name === "spin-hit") {
           this.prepareSpinScenario();
+        } else if (name === "throw-hit") {
+          this.prepareThrowScenario();
         }
+      },
+      completeLevelForTest: () => {
+        this.completeLevelForTest();
+      },
+      defeatForTest: () => {
+        this.defeatForTest();
       },
     };
 
@@ -467,5 +852,28 @@ export class LevelScene extends Phaser.Scene {
         delete window.__GAME_DEBUG__;
       }
     });
+  }
+
+  private readonly handleWindowBlur = (): void => {
+    if (!this.levelEnded) {
+      this.setPaused(true);
+    }
+  };
+
+  private handleShutdown(): void {
+    window.removeEventListener("blur", this.handleWindowBlur);
+    this.events.off("hud-ready", this.emitUiState, this);
+    this.audio.destroy();
+  }
+
+  private matchesReducedMotion(): boolean {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  private setGameStatus(text: string): void {
+    const status = document.querySelector<HTMLElement>("#game-status");
+    if (status) {
+      status.textContent = text;
+    }
   }
 }

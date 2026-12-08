@@ -8,4 +8,6 @@ export type HudState = {
   ultimateRemainingMs: number;
   enemiesRemaining: number;
   elapsedMs: number;
+  boomerangReady: boolean;
+  paused: boolean;
 };

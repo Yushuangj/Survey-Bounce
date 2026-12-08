@@ -133,6 +133,13 @@ export class InputController {
     return this.consumeFlag("pauseQueued");
   }
 
+  clearPendingActions(): void {
+    this.throwQueued = false;
+    this.spinQueued = false;
+    this.ultimateQueued = false;
+    this.dashQueued = false;
+  }
+
   private consumeFlag(
     key:
       | "throwQueued"

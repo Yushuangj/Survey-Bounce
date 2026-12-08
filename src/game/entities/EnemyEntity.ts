@@ -26,6 +26,7 @@ export class EnemyEntity extends Phaser.Physics.Arcade.Sprite {
   private readonly spawnPoint: Vec2;
   private readonly attackCooldown = new Cooldown();
   private windupRemainingMs = 0;
+  private windupStarted = false;
   private engaged = false;
   private wanderAngle = Math.random() * Math.PI * 2;
   private wanderChangeRemainingMs = Math.random() * 900 + 700;
@@ -66,6 +67,12 @@ export class EnemyEntity extends Phaser.Physics.Arcade.Sprite {
 
   get isWindingUp(): boolean {
     return this.windupRemainingMs > 0;
+  }
+
+  consumeWindupStarted(): boolean {
+    const started = this.windupStarted;
+    this.windupStarted = false;
+    return started;
   }
 
   updateAi(
@@ -168,6 +175,7 @@ export class EnemyEntity extends Phaser.Physics.Arcade.Sprite {
 
   private beginWindup(durationMs: number): void {
     this.windupRemainingMs = durationMs;
+    this.windupStarted = true;
     this.setTint(0xf1bd5b);
     this.setScale(1.14);
   }

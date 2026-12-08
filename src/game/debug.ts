@@ -16,11 +16,14 @@ export type GameDebugSnapshot = {
   enemyCount: number;
   enemyHp: number;
   projectileCount: number;
+  paused: boolean;
 };
 
 export type GameDebugApi = {
   snapshot(): GameDebugSnapshot;
-  startScenario(name: "spin-hit"): void;
+  startScenario(name: "spin-hit" | "throw-hit"): void;
+  completeLevelForTest(): void;
+  defeatForTest(): void;
 };
 
 declare global {
