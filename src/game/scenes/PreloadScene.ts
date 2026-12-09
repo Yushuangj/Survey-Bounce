@@ -114,6 +114,18 @@ export class PreloadScene extends Phaser.Scene {
       graphics.lineStyle(2, 0x31594b, 1);
       graphics.strokeCircle(9, 9, 5);
     });
+
+    this.makeTexture("hit-spark", 32, 32, (graphics) => {
+      graphics.fillStyle(0xf1c55d, 0.28);
+      graphics.fillCircle(16, 16, 13);
+      graphics.lineStyle(2, 0xf1c55d, 1);
+      graphics.lineBetween(16, 2, 16, 10);
+      graphics.lineBetween(16, 22, 16, 30);
+      graphics.lineBetween(2, 16, 10, 16);
+      graphics.lineBetween(22, 16, 30, 16);
+      graphics.fillStyle(0xc9862b, 1);
+      graphics.fillCircle(16, 16, 5);
+    });
   }
 
   private makeTexture(

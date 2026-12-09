@@ -122,12 +122,11 @@ export class BoomerangModel {
     };
   }
 
-  activateSpin(playerPosition: Vec2): boolean {
+  activateSpin(): boolean {
     if (!this.isMoving) {
       return false;
     }
 
-    this.currentPosition = { ...playerPosition };
     this.currentPhase = "spinning";
     return true;
   }

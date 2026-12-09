@@ -6,6 +6,7 @@ import { BoomerangEntity } from "../entities/BoomerangEntity";
 import { EnemyEntity } from "../entities/EnemyEntity";
 import { PlayerEntity } from "../entities/PlayerEntity";
 import { Projectile } from "../entities/Projectile";
+import { resolveEntityTexture } from "../entities/asset-texture";
 import { AudioController } from "../systems/AudioController";
 import {
   countEnemies,
@@ -194,16 +195,15 @@ export class LevelScene extends Phaser.Scene {
       this.events.emit("player-dashed");
     }
 
+    const spinTarget = { ...this.boomerangModel.position };
     if (
       this.spinRemainingMs <= 0 &&
       requests.spin &&
       this.boomerangModel.isMoving &&
       this.player.abilities.canUseF() &&
-      this.boomerangModel.activateSpin({
-        x: this.player.x,
-        y: this.player.y,
-      })
+      this.boomerangModel.activateSpin()
     ) {
+      this.player.teleportTo(spinTarget);
       this.player.abilities.consumeF();
       this.player.beginSpin();
       this.spinRemainingMs = GAMEPLAY.spin.durationMs;
@@ -469,6 +469,7 @@ export class LevelScene extends Phaser.Scene {
       return;
     }
 
+    this.spawnEnemyHitEffect(enemy, actualDamage);
     this.player.abilities.addActualDamage(actualDamage);
     this.onEnergyChanged(this.player.abilities.energy.value);
     const defeated = !enemy.isAlive;
@@ -496,6 +497,46 @@ export class LevelScene extends Phaser.Scene {
     ) {
       this.finishLevel(true);
     }
+  }
+
+  private spawnEnemyHitEffect(enemy: EnemyEntity, damage: number): void {
+    const texture = resolveEntityTexture(this, "hit-spark", "hit-spark");
+    const spark = this.add
+      .sprite(enemy.x, enemy.y, texture.key, texture.frame)
+      .setName("enemy-hit-spark")
+      .setDepth(42)
+      .setScale(0.55)
+      .setAlpha(0.95);
+    this.tweens.add({
+      targets: spark,
+      scale: 1.4,
+      alpha: 0,
+      rotation: 0.6,
+      duration: 220,
+      ease: "Cubic.Out",
+      onComplete: () => spark.destroy(),
+    });
+
+    const damageNumber = this.add
+      .text(enemy.x, enemy.y - 28, `-${damage}`, {
+        fontFamily: "monospace",
+        fontSize: "20px",
+        fontStyle: "bold",
+        color: "#c84b31",
+        stroke: "#f7eee0",
+        strokeThickness: 4,
+      })
+      .setName("enemy-hit-damage-number")
+      .setOrigin(0.5)
+      .setDepth(43);
+    this.tweens.add({
+      targets: damageNumber,
+      y: enemy.y - 54,
+      alpha: 0,
+      duration: 360,
+      ease: "Cubic.Out",
+      onComplete: () => damageNumber.destroy(),
+    });
   }
 
   private handleZoneClear(enemyId: number): void {
@@ -551,6 +592,8 @@ export class LevelScene extends Phaser.Scene {
       { x: this.player.x, y: this.player.y },
     );
     this.projectiles.add(projectile);
+    // A Physics Group reinitializes member bodies, so apply launch after membership.
+    projectile.launch();
     this.audio.play("enemyShot");
   }
 
@@ -730,6 +773,10 @@ export class LevelScene extends Phaser.Scene {
       { x: 0, y: -1 },
       this.time.now,
     );
+    this.boomerangModel.update(100, {
+      x: this.player.x,
+      y: this.player.y,
+    });
   }
 
   private prepareThrowScenario(): void {
@@ -752,6 +799,32 @@ export class LevelScene extends Phaser.Scene {
       this.player.y,
       "scenario",
     );
+  }
+
+  private prepareRangedScenario(): void {
+    this.usingDebugScenario = true;
+    this.clearEnemiesAndProjectiles();
+    this.tutorialDirector.completeAll();
+    this.spinRemainingMs = 0;
+    this.player.endSpin();
+    this.player.health.reset();
+    this.player.abilities.reset();
+    this.player.setPosition(300, GAMEPLAY.world.height / 2);
+    (this.player.body as Phaser.Physics.Arcade.Body).reset(
+      this.player.x,
+      this.player.y,
+    );
+    this.boomerangModel.reset({ x: this.player.x, y: this.player.y });
+    const enemy = this.spawnEnemy(
+      "ranged",
+      this.player.x + 180,
+      this.player.y,
+      "scenario",
+    );
+    this.performEnemyAttack(enemy);
+    enemy.setActive(false);
+    enemy.setVisible(false);
+    (enemy.body as Phaser.Physics.Arcade.Body).enable = false;
   }
 
   private completeLevelForTest(): void {
@@ -804,44 +877,61 @@ export class LevelScene extends Phaser.Scene {
     }
 
     const api: GameDebugApi = {
-      snapshot: () => ({
-        assetMode:
-          this.textures.exists("game-assets") &&
-          this.textures.get("game-assets").has("player") &&
-          this.textures.get("game-assets").has("boomerang")
-            ? "atlas"
-            : "fallback",
-        playerX: this.player.x,
-        playerY: this.player.y,
-        boomerangX: this.boomerang.x,
-        boomerangY: this.boomerang.y,
-        boomerangPhase: this.boomerangModel.phase,
-        health: this.player.health.current,
-        maxHealth: this.player.health.maximum,
-        energy: this.player.abilities.energy.value,
-        maxEnergy: this.player.abilities.energy.maximum,
-        fCooldownMs: this.player.abilities.fCooldown.remainingMs,
-        dashCooldownMs: this.player.abilities.dashCooldown.remainingMs,
-        ultimateRemainingMs: this.player.abilities.ultimateRemainingMs,
-        enemyCount: this.enemies
+      snapshot: () => {
+        const activeProjectile = this.projectiles
           .getChildren()
-          .filter((child) => (child as EnemyEntity).isAlive).length,
-        enemyHp:
-          (this.enemies
+          .find((child) => child.active) as Projectile | undefined;
+        return {
+          assetMode:
+            this.textures.exists("game-assets") &&
+            this.textures.get("game-assets").has("player") &&
+            this.textures.get("game-assets").has("boomerang")
+              ? "atlas"
+              : "fallback",
+          playerX: this.player.x,
+          playerY: this.player.y,
+          boomerangX: this.boomerang.x,
+          boomerangY: this.boomerang.y,
+          boomerangPhase: this.boomerangModel.phase,
+          health: this.player.health.current,
+          maxHealth: this.player.health.maximum,
+          energy: this.player.abilities.energy.value,
+          maxEnergy: this.player.abilities.energy.maximum,
+          fCooldownMs: this.player.abilities.fCooldown.remainingMs,
+          dashCooldownMs: this.player.abilities.dashCooldown.remainingMs,
+          spinRemainingMs: this.spinRemainingMs,
+          ultimateRemainingMs: this.player.abilities.ultimateRemainingMs,
+          enemyCount: this.enemies
             .getChildren()
-            .find((child) => (child as EnemyEntity).isAlive) as
-            | EnemyEntity
-            | undefined)?.health ?? 0,
-        projectileCount: this.projectiles
-          .getChildren()
-          .filter((child) => child.active).length,
-        paused: this.paused,
-      }),
+            .filter((child) => (child as EnemyEntity).isAlive).length,
+          enemyHp:
+            (this.enemies
+              .getChildren()
+              .find((child) => (child as EnemyEntity).isAlive) as
+              | EnemyEntity
+              | undefined)?.health ?? 0,
+          hitEffectCount: this.children.list.filter((child) =>
+            child.name.startsWith("enemy-hit-"),
+          ).length,
+          projectileCount: this.projectiles
+            .getChildren()
+            .filter((child) => child.active).length,
+          projectileX: activeProjectile?.x ?? 0,
+          projectileY: activeProjectile?.y ?? 0,
+          projectileVelocityX:
+            activeProjectile?.body?.velocity.x ?? 0,
+          projectileVelocityY:
+            activeProjectile?.body?.velocity.y ?? 0,
+          paused: this.paused,
+        };
+      },
       startScenario: (name) => {
         if (name === "spin-hit") {
           this.prepareSpinScenario();
         } else if (name === "throw-hit") {
           this.prepareThrowScenario();
+        } else if (name === "ranged-shot") {
+          this.prepareRangedScenario();
         }
       },
       completeLevelForTest: () => {

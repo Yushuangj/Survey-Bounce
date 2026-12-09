@@ -24,3 +24,76 @@ test("boomerang damages a target and grants one energy", async ({ page }) => {
   expect(after.enemyHp).toBe(2);
   expect(after.energy).toBe(1);
 });
+
+test("F teleports to the boomerang and spins for 0.2 seconds", async ({
+  page,
+}) => {
+  await page.goto("/?test=1");
+  await page.evaluate(() =>
+    window.__GAME_DEBUG__!.startScenario("spin-hit"),
+  );
+  const before = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
+  expect(before.boomerangY).toBeLessThan(before.playerY - 20);
+
+  await page.keyboard.press("KeyF");
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.__GAME_DEBUG__!.snapshot()))
+          .spinRemainingMs,
+    )
+    .toBeGreaterThan(0);
+
+  const during = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
+  expect(during.playerY).toBeLessThan(before.playerY - 20);
+  expect(during.spinRemainingMs).toBeLessThanOrEqual(200);
+
+  await page.waitForTimeout(250);
+  const after = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
+  expect(after.spinRemainingMs).toBe(0);
+});
+
+test("shows a visible enemy hit effect", async ({ page }) => {
+  await page.goto("/?test=1");
+  await page.evaluate(() =>
+    window.__GAME_DEBUG__!.startScenario("throw-hit"),
+  );
+  await page.locator("canvas").click({ position: { x: 900, y: 360 } });
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.__GAME_DEBUG__!.snapshot()))
+          .hitEffectCount,
+    )
+    .toBeGreaterThan(0);
+});
+
+test("ranged projectiles fly straight and expire after their range", async ({
+  page,
+}) => {
+  await page.goto("/?test=1");
+  await page.evaluate(() =>
+    window.__GAME_DEBUG__!.startScenario("ranged-shot"),
+  );
+  const before = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
+  expect(before.projectileCount).toBe(1);
+  expect(before.projectileVelocityX).toBeLessThan(0);
+  expect(Math.abs(before.projectileVelocityY)).toBeLessThan(0.01);
+
+  await page.keyboard.down("KeyS");
+  await page.waitForTimeout(500);
+  await page.keyboard.up("KeyS");
+  const after = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
+  expect(after.projectileX).toBeLessThan(before.projectileX - 80);
+  expect(Math.abs(after.projectileY - before.projectileY)).toBeLessThan(2);
+  expect(Math.abs(after.projectileVelocityY)).toBeLessThan(0.01);
+
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.__GAME_DEBUG__!.snapshot()))
+          .projectileCount,
+      { timeout: 2_500 },
+    )
+    .toBe(0);
+});

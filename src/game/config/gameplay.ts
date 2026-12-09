@@ -22,7 +22,7 @@ export const GAMEPLAY = {
     hitCooldownMs: 300,
   },
   spin: {
-    durationMs: 500,
+    durationMs: 200,
     radius: 120,
     damage: 2,
     normalCooldownMs: 10_000,

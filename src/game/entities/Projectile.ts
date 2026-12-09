@@ -5,6 +5,7 @@ import { resolveEntityTexture } from "./asset-texture";
 
 export class Projectile extends Phaser.Physics.Arcade.Sprite {
   private readonly origin: Vec2;
+  private readonly launchVelocity: Vec2;
   private travelledDistance = 0;
 
   constructor(
@@ -32,12 +33,24 @@ export class Projectile extends Phaser.Physics.Arcade.Sprite {
     );
 
     const angle = Phaser.Math.Angle.Between(x, y, target.x, target.y);
-    body.setVelocity(
-      Math.cos(angle) * GAMEPLAY.rangedEnemy.projectileSpeed,
-      Math.sin(angle) * GAMEPLAY.rangedEnemy.projectileSpeed,
-    );
+    this.launchVelocity = {
+      x: Math.cos(angle) * GAMEPLAY.rangedEnemy.projectileSpeed,
+      y: Math.sin(angle) * GAMEPLAY.rangedEnemy.projectileSpeed,
+    };
+    body.setVelocity(this.launchVelocity.x, this.launchVelocity.y);
     this.setRotation(angle);
     this.setDepth(26);
+  }
+
+  launch(): void {
+    if (!this.active) {
+      return;
+    }
+
+    (this.body as Phaser.Physics.Arcade.Body).setVelocity(
+      this.launchVelocity.x,
+      this.launchVelocity.y,
+    );
   }
 
   updateFlight(deltaMs: number): void {

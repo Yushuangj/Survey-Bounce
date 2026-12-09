@@ -13,16 +13,22 @@ export type GameDebugSnapshot = {
   maxEnergy: number;
   fCooldownMs: number;
   dashCooldownMs: number;
+  spinRemainingMs: number;
   ultimateRemainingMs: number;
   enemyCount: number;
   enemyHp: number;
+  hitEffectCount: number;
   projectileCount: number;
+  projectileX: number;
+  projectileY: number;
+  projectileVelocityX: number;
+  projectileVelocityY: number;
   paused: boolean;
 };
 
 export type GameDebugApi = {
   snapshot(): GameDebugSnapshot;
-  startScenario(name: "spin-hit" | "throw-hit"): void;
+  startScenario(name: "spin-hit" | "throw-hit" | "ranged-shot"): void;
   completeLevelForTest(): void;
   defeatForTest(): void;
 };

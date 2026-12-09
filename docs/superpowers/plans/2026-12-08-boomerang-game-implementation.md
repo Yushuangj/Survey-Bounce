@@ -32,7 +32,7 @@ Playwright 1.65.2, pnpm 11.19.0.
   damage 1 and per-enemy hit cooldown 0.3 seconds.
 - Boomerang returns to the player's current position.
 - F is available only while the boomerang is outbound or returning; it lasts
-  0.5 seconds, grants invulnerability, damages each enemy once for 2 and has a
+  0.2 seconds, grants invulnerability, damages each enemy once for 2 and has a
   normal 10-second cooldown.
 - Ultimate uses all 50 energy, lasts 10 seconds and doubles both boomerang
   speeds. During it F cooldown is 1 second; after it ends F continues its
@@ -808,7 +808,7 @@ Expected: FAIL because debug snapshot and combat integration are missing.
 - Update the pure model with scene delta.
 - Draw a faint 120 px aim guide while READY.
 - On F activation, set player position to boomerang point, show spin radius and
-  after 500 ms return to READY.
+  after 200 ms return to READY.
 
 - [ ] **Step 5: Expose a read-only test snapshot**
 

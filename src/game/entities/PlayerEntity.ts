@@ -80,6 +80,10 @@ export class PlayerEntity extends Phaser.Physics.Arcade.Sprite {
     return true;
   }
 
+  teleportTo(position: Vec2): void {
+    (this.body as Phaser.Physics.Arcade.Body).reset(position.x, position.y);
+  }
+
   beginSpin(): void {
     this.spinInvulnerable = true;
     this.movementLocked = true;

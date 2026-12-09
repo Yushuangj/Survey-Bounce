@@ -9,6 +9,7 @@ describe("approved gameplay constants", () => {
     expect(GAMEPLAY.boomerang.outboundSpeed).toBe(520);
     expect(GAMEPLAY.boomerang.returnSpeed).toBe(620);
     expect(GAMEPLAY.boomerang.hitCooldownMs).toBe(300);
+    expect(GAMEPLAY.spin.durationMs).toBe(200);
     expect(GAMEPLAY.ultimate.maxEnergy).toBe(50);
     expect(GAMEPLAY.ultimate.durationMs).toBe(10_000);
   });
