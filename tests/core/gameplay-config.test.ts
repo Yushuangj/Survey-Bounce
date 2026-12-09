@@ -10,6 +10,10 @@ describe("approved gameplay constants", () => {
     expect(GAMEPLAY.boomerang.returnSpeed).toBe(620);
     expect(GAMEPLAY.boomerang.hitCooldownMs).toBe(300);
     expect(GAMEPLAY.spin.durationMs).toBe(200);
+    expect(GAMEPLAY.enemyFeedback.hitSlowDurationMs).toBe(350);
+    expect(GAMEPLAY.enemyFeedback.hitSlowMultiplier).toBe(0.45);
+    expect(GAMEPLAY.enemyFeedback.hitFlashDurationMs).toBe(140);
+    expect(GAMEPLAY.enemyFeedback.attackMotionDurationMs).toBe(160);
     expect(GAMEPLAY.ultimate.maxEnergy).toBe(50);
     expect(GAMEPLAY.ultimate.durationMs).toBe(10_000);
   });

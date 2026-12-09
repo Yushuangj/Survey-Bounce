@@ -17,7 +17,15 @@ export type GameDebugSnapshot = {
   ultimateRemainingMs: number;
   enemyCount: number;
   enemyHp: number;
+  firstEnemySpeed: number;
+  firstEnemySlowRemainingMs: number;
+  firstEnemyFlashRemainingMs: number;
+  firstEnemyAttackMotionRemainingMs: number;
+  firstEnemyAlpha: number;
+  firstEnemyScaleX: number;
+  firstEnemyTintMode: "multiply" | "fill" | "other";
   hitEffectCount: number;
+  enemyAttackEffectCount: number;
   projectileCount: number;
   projectileX: number;
   projectileY: number;
@@ -28,7 +36,15 @@ export type GameDebugSnapshot = {
 
 export type GameDebugApi = {
   snapshot(): GameDebugSnapshot;
-  startScenario(name: "spin-hit" | "throw-hit" | "ranged-shot"): void;
+  startScenario(
+    name:
+      | "spin-hit"
+      | "throw-hit"
+      | "ranged-shot"
+      | "enemy-hit-slow"
+      | "melee-attack"
+      | "ranged-attack",
+  ): void;
   completeLevelForTest(): void;
   defeatForTest(): void;
 };

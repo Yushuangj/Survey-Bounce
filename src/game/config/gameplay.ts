@@ -27,6 +27,12 @@ export const GAMEPLAY = {
     damage: 2,
     normalCooldownMs: 10_000,
   },
+  enemyFeedback: {
+    hitSlowDurationMs: 350,
+    hitSlowMultiplier: 0.45,
+    hitFlashDurationMs: 140,
+    attackMotionDurationMs: 160,
+  },
   ultimate: {
     maxEnergy: 50,
     durationMs: 10_000,

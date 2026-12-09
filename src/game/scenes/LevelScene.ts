@@ -568,6 +568,8 @@ export class LevelScene extends Phaser.Scene {
       return;
     }
 
+    this.spawnEnemyAttackEffect(enemy);
+
     if (enemy.kind === "melee") {
       const distance = Phaser.Math.Distance.Between(
         enemy.x,
@@ -595,6 +597,59 @@ export class LevelScene extends Phaser.Scene {
     // A Physics Group reinitializes member bodies, so apply launch after membership.
     projectile.launch();
     this.audio.play("enemyShot");
+  }
+
+  private spawnEnemyAttackEffect(enemy: EnemyEntity): void {
+    const angle = Phaser.Math.Angle.Between(
+      enemy.x,
+      enemy.y,
+      this.player.x,
+      this.player.y,
+    );
+    const effect = this.add
+      .graphics()
+      .setPosition(enemy.x, enemy.y)
+      .setDepth(41)
+      .setName(
+        enemy.kind === "ranged"
+          ? "enemy-attack-ranged"
+          : "enemy-attack-melee",
+      );
+
+    if (enemy.kind === "ranged") {
+      const muzzleX = Math.cos(angle) * 24;
+      const muzzleY = Math.sin(angle) * 24;
+      effect.lineStyle(4, 0xffe39a, 0.95);
+      effect.lineBetween(
+        Math.cos(angle) * 8,
+        Math.sin(angle) * 8,
+        muzzleX,
+        muzzleY,
+      );
+      effect.fillStyle(0xfff1b8, 0.95);
+      effect.fillCircle(muzzleX, muzzleY, 9);
+      effect.lineStyle(2, 0xe56b3f, 0.8);
+      effect.strokeCircle(0, 0, 19);
+    } else {
+      effect.lineStyle(7, 0xffd36b, 0.9);
+      effect.beginPath();
+      effect.arc(0, 0, 35, angle - 0.78, angle + 0.78, false);
+      effect.strokePath();
+      effect.lineStyle(2, 0xfff4c6, 0.95);
+      effect.beginPath();
+      effect.arc(0, 0, 41, angle - 0.5, angle + 0.5, false);
+      effect.strokePath();
+    }
+
+    this.tweens.add({
+      targets: effect,
+      alpha: 0,
+      scaleX: 1.35,
+      scaleY: 1.35,
+      duration: GAMEPLAY.enemyFeedback.attackMotionDurationMs,
+      ease: "Cubic.Out",
+      onComplete: () => effect.destroy(),
+    });
   }
 
   private drawField(): void {
@@ -827,6 +882,60 @@ export class LevelScene extends Phaser.Scene {
     (enemy.body as Phaser.Physics.Arcade.Body).enable = false;
   }
 
+  private prepareEnemyHitSlowScenario(): void {
+    this.usingDebugScenario = true;
+    this.clearEnemiesAndProjectiles();
+    this.tutorialDirector.completeAll();
+    this.spinRemainingMs = 0;
+    this.player.endSpin();
+    this.player.health.reset();
+    this.player.abilities.reset();
+    this.player.setPosition(300, GAMEPLAY.world.height / 2);
+    (this.player.body as Phaser.Physics.Arcade.Body).reset(
+      this.player.x,
+      this.player.y,
+    );
+    this.boomerangModel.reset({ x: this.player.x, y: this.player.y });
+    const enemy = this.spawnEnemy(
+      "melee",
+      this.player.x + 220,
+      this.player.y,
+      "scenario",
+    );
+    this.damageEnemy(enemy, 1);
+  }
+
+  private prepareEnemyAttackScenario(kind: "melee" | "ranged"): void {
+    this.usingDebugScenario = true;
+    this.clearEnemiesAndProjectiles();
+    this.tutorialDirector.completeAll();
+    this.spinRemainingMs = 0;
+    this.player.endSpin();
+    this.player.health.reset();
+    this.player.abilities.reset();
+    this.player.setPosition(300, GAMEPLAY.world.height / 2);
+    (this.player.body as Phaser.Physics.Arcade.Body).reset(
+      this.player.x,
+      this.player.y,
+    );
+    this.boomerangModel.reset({ x: this.player.x, y: this.player.y });
+
+    const tuning =
+      kind === "melee" ? GAMEPLAY.meleeEnemy : GAMEPLAY.rangedEnemy;
+    const enemy = this.spawnEnemy(
+      kind,
+      this.player.x + (kind === "melee" ? 42 : 180),
+      this.player.y,
+      "scenario",
+    );
+    const playerPosition = { x: this.player.x, y: this.player.y };
+    const onAttack = (attacker: EnemyEntity): void => {
+      this.performEnemyAttack(attacker);
+    };
+    enemy.updateAi(16, playerPosition, onAttack);
+    enemy.updateAi(tuning.windupMs, playerPosition, onAttack);
+  }
+
   private completeLevelForTest(): void {
     this.usingDebugScenario = false;
     for (const request of this.encounterDirector.forceSpawnRemaining()) {
@@ -881,6 +990,21 @@ export class LevelScene extends Phaser.Scene {
         const activeProjectile = this.projectiles
           .getChildren()
           .find((child) => child.active) as Projectile | undefined;
+        const firstEnemy = this.enemies
+          .getChildren()
+          .find((child) => (child as EnemyEntity).isAlive) as
+          | EnemyEntity
+          | undefined;
+        const firstEnemyBody = firstEnemy?.body as
+          | Phaser.Physics.Arcade.Body
+          | null
+          | undefined;
+        const firstEnemyTintMode =
+          firstEnemy?.tintMode === Phaser.TintModes.FILL
+            ? "fill"
+            : firstEnemy?.tintMode === Phaser.TintModes.MULTIPLY
+              ? "multiply"
+              : "other";
         return {
           assetMode:
             this.textures.exists("game-assets") &&
@@ -904,14 +1028,24 @@ export class LevelScene extends Phaser.Scene {
           enemyCount: this.enemies
             .getChildren()
             .filter((child) => (child as EnemyEntity).isAlive).length,
-          enemyHp:
-            (this.enemies
-              .getChildren()
-              .find((child) => (child as EnemyEntity).isAlive) as
-              | EnemyEntity
-              | undefined)?.health ?? 0,
+          enemyHp: firstEnemy?.health ?? 0,
+          firstEnemySpeed: firstEnemyBody
+            ? Math.hypot(
+                firstEnemyBody.velocity.x,
+                firstEnemyBody.velocity.y,
+              )
+            : 0,
+          firstEnemySlowRemainingMs: firstEnemy?.slowRemainingMs ?? 0,
+          firstEnemyFlashRemainingMs: firstEnemy?.flashRemainingMs ?? 0,
+          firstEnemyAttackMotionRemainingMs: firstEnemy?.attackMotion ?? 0,
+          firstEnemyAlpha: firstEnemy?.alpha ?? 1,
+          firstEnemyScaleX: firstEnemy?.scaleX ?? 1,
+          firstEnemyTintMode,
           hitEffectCount: this.children.list.filter((child) =>
             child.name.startsWith("enemy-hit-"),
+          ).length,
+          enemyAttackEffectCount: this.children.list.filter((child) =>
+            child.name.startsWith("enemy-attack-"),
           ).length,
           projectileCount: this.projectiles
             .getChildren()
@@ -932,6 +1066,12 @@ export class LevelScene extends Phaser.Scene {
           this.prepareThrowScenario();
         } else if (name === "ranged-shot") {
           this.prepareRangedScenario();
+        } else if (name === "enemy-hit-slow") {
+          this.prepareEnemyHitSlowScenario();
+        } else if (name === "melee-attack") {
+          this.prepareEnemyAttackScenario("melee");
+        } else if (name === "ranged-attack") {
+          this.prepareEnemyAttackScenario("ranged");
         }
       },
       completeLevelForTest: () => {

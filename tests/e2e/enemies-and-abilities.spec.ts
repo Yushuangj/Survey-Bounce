@@ -68,6 +68,98 @@ test("shows a visible enemy hit effect", async ({ page }) => {
     .toBeGreaterThan(0);
 });
 
+test("slows a damaged enemy and restores its chase speed", async ({ page }) => {
+  await page.goto("/?test=1");
+  await page.evaluate(() =>
+    window.__GAME_DEBUG__!.startScenario("enemy-hit-slow"),
+  );
+
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.__GAME_DEBUG__!.snapshot()))
+          .firstEnemySpeed,
+    )
+    .toBeGreaterThan(0);
+
+  const slowed = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
+  expect(slowed.firstEnemySlowRemainingMs).toBeGreaterThan(0);
+  expect(slowed.firstEnemySpeed).toBeGreaterThan(55);
+  expect(slowed.firstEnemySpeed).toBeLessThanOrEqual(68);
+
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.__GAME_DEBUG__!.snapshot()))
+          .firstEnemySlowRemainingMs,
+      { timeout: 1_000 },
+    )
+    .toBe(0);
+
+  const recovered = await page.evaluate(
+    () => window.__GAME_DEBUG__!.snapshot(),
+  );
+  expect(recovered.firstEnemySpeed).toBeGreaterThan(100);
+});
+
+test("flashes an enemy body visibly when it is hit", async ({ page }) => {
+  await page.goto("/?test=1");
+  const flashing = await page.evaluate(() => {
+    window.__GAME_DEBUG__!.startScenario("enemy-hit-slow");
+    return window.__GAME_DEBUG__!.snapshot();
+  });
+  expect(flashing.firstEnemyFlashRemainingMs).toBeGreaterThan(0);
+  expect(flashing.firstEnemyAlpha).toBeLessThan(0.6);
+  expect(flashing.firstEnemyTintMode).toBe("fill");
+
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.__GAME_DEBUG__!.snapshot()))
+          .firstEnemyAlpha,
+    )
+    .toBe(1);
+
+  const restored = await page.evaluate(
+    () => window.__GAME_DEBUG__!.snapshot(),
+  );
+  expect(restored.firstEnemyFlashRemainingMs).toBe(0);
+  expect(restored.firstEnemyTintMode).toBe("multiply");
+});
+
+test("melee enemies enter a visible attack motion", async ({ page }) => {
+  await page.goto("/?test=1");
+  const attacking = await page.evaluate(() => {
+    window.__GAME_DEBUG__!.startScenario("melee-attack");
+    return window.__GAME_DEBUG__!.snapshot();
+  });
+
+  expect(attacking.firstEnemyAttackMotionRemainingMs).toBeGreaterThan(0);
+  expect(attacking.enemyAttackEffectCount).toBeGreaterThan(0);
+  expect(attacking.firstEnemyScaleX).not.toBe(1);
+
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.__GAME_DEBUG__!.snapshot()))
+          .firstEnemyAttackMotionRemainingMs,
+    )
+    .toBe(0);
+});
+
+test("ranged enemies recoil visibly while firing", async ({ page }) => {
+  await page.goto("/?test=1");
+  const attacking = await page.evaluate(() => {
+    window.__GAME_DEBUG__!.startScenario("ranged-attack");
+    return window.__GAME_DEBUG__!.snapshot();
+  });
+
+  expect(attacking.firstEnemyAttackMotionRemainingMs).toBeGreaterThan(0);
+  expect(attacking.enemyAttackEffectCount).toBeGreaterThan(0);
+  expect(attacking.firstEnemyScaleX).not.toBe(1);
+  expect(attacking.projectileCount).toBe(1);
+});
+
 test("ranged projectiles fly straight and expire after their range", async ({
   page,
 }) => {

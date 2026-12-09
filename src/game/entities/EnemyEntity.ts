@@ -28,6 +28,10 @@ export class EnemyEntity extends Phaser.Physics.Arcade.Sprite {
   private readonly attackCooldown = new Cooldown();
   private windupRemainingMs = 0;
   private windupStarted = false;
+  private hitSlowRemainingMs = 0;
+  private hitFlashRemainingMs = 0;
+  private attackMotionRemainingMs = 0;
+  private attackAngle = 0;
   private engaged = false;
   private wanderAngle = Math.random() * Math.PI * 2;
   private wanderChangeRemainingMs = Math.random() * 900 + 700;
@@ -75,6 +79,18 @@ export class EnemyEntity extends Phaser.Physics.Arcade.Sprite {
     return this.windupRemainingMs > 0;
   }
 
+  get slowRemainingMs(): number {
+    return this.hitSlowRemainingMs;
+  }
+
+  get flashRemainingMs(): number {
+    return this.hitFlashRemainingMs;
+  }
+
+  get attackMotion(): number {
+    return this.attackMotionRemainingMs;
+  }
+
   consumeWindupStarted(): boolean {
     const started = this.windupStarted;
     this.windupStarted = false;
@@ -90,17 +106,31 @@ export class EnemyEntity extends Phaser.Physics.Arcade.Sprite {
       return;
     }
 
+    this.tickHitFeedback(deltaMs);
     this.attackCooldown.update(deltaMs);
     const body = this.body as Phaser.Physics.Arcade.Body;
+
+    if (this.attackMotionRemainingMs > 0) {
+      body.setVelocity(0, 0);
+      this.attackMotionRemainingMs = Math.max(
+        0,
+        this.attackMotionRemainingMs - deltaMs,
+      );
+      if (this.attackMotionRemainingMs === 0) {
+        this.finishAttackMotion();
+      } else {
+        this.applyAttackMotionPose();
+      }
+      return;
+    }
 
     if (this.windupRemainingMs > 0) {
       body.setVelocity(0, 0);
       this.windupRemainingMs = Math.max(0, this.windupRemainingMs - deltaMs);
       if (this.windupRemainingMs === 0) {
+        this.beginAttackMotion(playerPosition);
         onAttack(this);
         this.attackCooldown.start(this.attackIntervalMs);
-        this.clearTint();
-        this.setScale(1);
       }
       return;
     }
@@ -160,16 +190,11 @@ export class EnemyEntity extends Phaser.Physics.Arcade.Sprite {
       return actualDamage;
     }
 
-    this.setTint(0xf7eee0);
-    this.scene.time.delayedCall(85, () => {
-      if (this.active) {
-        if (this.isWindingUp) {
-          this.setTint(0xf1bd5b);
-        } else {
-          this.clearTint();
-        }
-      }
-    });
+    this.hitSlowRemainingMs = GAMEPLAY.enemyFeedback.hitSlowDurationMs;
+    this.hitFlashRemainingMs = GAMEPLAY.enemyFeedback.hitFlashDurationMs;
+    this.setTint(0xffffff);
+    this.setTintMode(Phaser.TintModes.FILL);
+    this.setAlpha(0.35);
     return actualDamage;
   }
 
@@ -182,8 +207,88 @@ export class EnemyEntity extends Phaser.Physics.Arcade.Sprite {
   private beginWindup(durationMs: number): void {
     this.windupRemainingMs = durationMs;
     this.windupStarted = true;
-    this.setTint(0xf1bd5b);
     this.setScale(1.14);
+    if (this.hitFlashRemainingMs === 0) {
+      this.setAlpha(1);
+      this.setTintMode(Phaser.TintModes.MULTIPLY);
+      this.setTint(0xf1bd5b);
+    }
+  }
+
+  private beginAttackMotion(playerPosition: Vec2): void {
+    this.attackMotionRemainingMs =
+      GAMEPLAY.enemyFeedback.attackMotionDurationMs;
+    this.attackAngle = Phaser.Math.Angle.Between(
+      this.x,
+      this.y,
+      playerPosition.x,
+      playerPosition.y,
+    );
+    this.setFlipX(Math.cos(this.attackAngle) < 0);
+    this.applyAttackMotionPose();
+  }
+
+  private applyAttackMotionPose(): void {
+    const duration = GAMEPLAY.enemyFeedback.attackMotionDurationMs;
+    const progress = 1 - this.attackMotionRemainingMs / duration;
+    const facing = Math.cos(this.attackAngle) < 0 ? -1 : 1;
+
+    if (this.kind === "ranged") {
+      this.setScale(0.78 + progress * 0.22, 1.16 - progress * 0.16);
+      this.setRotation(-Math.sin(progress * Math.PI) * 0.12 * facing);
+      return;
+    }
+
+    this.setScale(1.34 - progress * 0.18);
+    this.setRotation(Math.sin(progress * Math.PI) * 0.2 * facing);
+  }
+
+  private finishAttackMotion(): void {
+    this.setScale(1);
+    this.setRotation(0);
+    if (this.hitFlashRemainingMs === 0) {
+      this.restoreBaseVisual();
+    }
+  }
+
+  private tickHitFeedback(deltaMs: number): void {
+    this.hitSlowRemainingMs = Math.max(
+      0,
+      this.hitSlowRemainingMs - deltaMs,
+    );
+    const wasFlashing = this.hitFlashRemainingMs > 0;
+    this.hitFlashRemainingMs = Math.max(
+      0,
+      this.hitFlashRemainingMs - deltaMs,
+    );
+    if (wasFlashing && this.hitFlashRemainingMs === 0) {
+      this.restoreBaseVisual();
+    }
+  }
+
+  private restoreBaseVisual(): void {
+    this.setAlpha(1);
+    this.setTintMode(Phaser.TintModes.MULTIPLY);
+    if (this.isWindingUp) {
+      this.setScale(1.14);
+      this.setTint(0xf1bd5b);
+      return;
+    }
+
+    this.clearTint();
+    if (this.attackMotionRemainingMs > 0) {
+      this.applyAttackMotionPose();
+      return;
+    }
+
+    this.setScale(1);
+    this.setRotation(0);
+  }
+
+  private get movementSpeedMultiplier(): number {
+    return this.hitSlowRemainingMs > 0
+      ? GAMEPLAY.enemyFeedback.hitSlowMultiplier
+      : 1;
   }
 
   private moveToward(target: Vec2, speed: number): void {
@@ -196,9 +301,10 @@ export class EnemyEntity extends Phaser.Physics.Arcade.Sprite {
     }
 
     direction.normalize();
+    const adjustedSpeed = speed * this.movementSpeedMultiplier;
     (this.body as Phaser.Physics.Arcade.Body).setVelocity(
-      direction.x * speed,
-      direction.y * speed,
+      direction.x * adjustedSpeed,
+      direction.y * adjustedSpeed,
     );
     this.setFlipX(direction.x < 0);
   }
@@ -229,9 +335,10 @@ export class EnemyEntity extends Phaser.Physics.Arcade.Sprite {
       ).normalize();
     }
 
+    const adjustedSpeed = tuning.wanderSpeed * this.movementSpeedMultiplier;
     (this.body as Phaser.Physics.Arcade.Body).setVelocity(
-      direction.x * tuning.wanderSpeed,
-      direction.y * tuning.wanderSpeed,
+      direction.x * adjustedSpeed,
+      direction.y * adjustedSpeed,
     );
     this.setFlipX(direction.x < 0);
   }
