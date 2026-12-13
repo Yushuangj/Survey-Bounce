@@ -2,7 +2,7 @@ const {spawn}=require('node:child_process')
 const {once}=require('node:events')
 const {setTimeout:sleep}=require('node:timers/promises')
 const assert=require('node:assert/strict')
-const root='output/05/host/'
+const root=process.argv[2]||'output/05/host/'
 function launch(flag){
  const p=spawn(root+'node.exe',[root+'start.cjs',flag],{windowsHide:true})
  p.stdout.pipe(process.stdout);p.stderr.pipe(process.stderr)
@@ -16,7 +16,13 @@ function launch(flag){
  const game=await fetch('http://127.0.0.1:8787/')
  assert.equal(game.status,200)
  assert.ok((await game.text()).includes('Survey Bounce'))
- console.log('local game opened using portable runtime')
+ const ips=Object.values(require('node:os').networkInterfaces()).flat().filter(a=>!a.internal&&a.family==='IPv4')
+ for(const ip of ips){
+ const res=await fetch('http://'+ip.address+':8787/',{signal:AbortSignal.timeout(5000)})
+ assert.equal(res.status,200)
+ await res.arrayBuffer()
+ }
+ console.log('local game opened using portable runtime. Local adapters tested',ips.length)
  }finally{
  if(local.exitCode===null)launch('--stop')
  }

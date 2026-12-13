@@ -19,4 +19,6 @@ if (
 )
   throw Error("Unexpected external dependency in output");
 mkdirSync("output/05", { recursive: true });
-writeFileSync("output/05/Survey-Bounce.html", html);
+const credits = ["node_modules/phaser/LICENSE.md", "src/game/systems/sounds/CREDITS.md"]
+  .map(file=>readFileSync(file,"utf8")).join("\n").replaceAll("--","—");
+writeFileSync("output/05/Survey-Bounce.html", html + "\n<!--\n" + credits + "\n-->\n");
