@@ -1,6 +1,6 @@
 import type { Run } from "./Run";
 import { GAMEPLAY as G } from "../config/gameplay";
-import { bearing, dist, step, timer } from "./Encounter";
+import { bearing, step, timer } from "./Encounter";
 // Execute a single fixed movement/ability step, even during spawn warnings.
 export function control(r: Run, dt: number) {
   const moving = r.move.x !== 0 || r.move.y !== 0;
@@ -18,24 +18,7 @@ export function control(r: Run, dt: number) {
   r.disc.setSpeedMultiplier(
     r.skill.isUltimateActive ? G.ultimate.boomerangSpeedMultiplier : 1,
   );
-  if (r.spinRequest && r.skill.canUseF() && r.disc.activateSpin()) {
-    r.skill.consumeF();
-    r.dash = 0;
-    r.spin = G.spin.durationMs;
-    const target = r.blinkTarget();
-    for (let i = 0; i < 6; i++)
-      r.effect(
-        step(r.p, bearing(r.p, target), (dist(r.p, target) * i) / 6),
-        "echo",
-        0,
-      );
-    r.p = target;
-    r.effect(r.p, "spin", 0);
-    r.sound("spin");
-    for (const enemy of r.enemies)
-      if (dist(r.p, enemy) <= G.spin.radius + enemy.radius)
-        r.hit(enemy, "spinning", r.p);
-  }
+  r.disc.special(r);
   if (!r.spin && r.dashRequest && r.skill.canDash()) {
     r.dashAngle = moving ? Math.atan2(r.move.y, r.move.x) : bearing(r.p, r.aim);
     r.skill.consumeDash();

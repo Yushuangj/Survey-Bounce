@@ -129,7 +129,10 @@ h1 span {
 .primary:hover {
   background: #ffea97;
 }
-.title .primary {
+.choices {
+  display: flex;
+  gap: 1cqw;
+  align-items: center;
   position: absolute;
   bottom: 19%;
 }
@@ -364,4 +367,68 @@ dd {
     animation: none !important;
     transition: none !important;
   }
+}
+
+.choices button:not(.primary),
+.arena button {
+  background: #153c48ee;
+  border: 1px solid #ffd678;
+  border-radius: 3cqw;
+  color: #fff5ce;
+  padding: 1cqw 1.65cqw;
+  font-size: 1.55cqw;
+}
+.choices button:hover,
+.arena button:hover {
+  background: #36716c;
+}
+.arena {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #061c2e70;
+  pointer-events: auto;
+  text-align: center;
+  font-size: 1.42cqw;
+}
+.arena article {
+  background: linear-gradient(145deg, #102c3af5, #113e46fa);
+  border: 2px solid #e4b66a;
+  border-radius: 2cqw;
+  padding: 2cqw 3cqw;
+  max-width: 74cqw;
+  box-shadow: 0 2cqw 6cqw #051b28a8;
+}
+.arena h2 {
+  font-size: 3cqw;
+  color: var(--gold);
+  letter-spacing: 0.22cqw;
+  margin: 0.5cqw;
+}
+.arena input {
+  padding: 0.8cqw;
+  border-radius: 1cqw;
+  width: 12cqw;
+  font: inherit;
+  text-align: center;
+}
+.arena button {
+  margin: 0.4cqw;
+}
+.arena small {
+  color: #ace2d8;
+}
+.arena strong {
+  color: #ffd67e;
+}
+.arena table {
+  margin: 1cqw auto;
+  border-spacing: 1.4cqw 0.6cqw;
+}
+.arena label {
+  display: block;
+}
+.arena button:disabled {
+  opacity: 0.55;
 }

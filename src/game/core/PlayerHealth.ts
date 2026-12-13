@@ -1,7 +1,11 @@
 import { GAMEPLAY } from "../config/gameplay";
 
 export class PlayerHealth {
-  private currentHealth: number = GAMEPLAY.player.maxHealth;
+  constructor(public capacity: number = GAMEPLAY.player.maxHealth) {
+    this.currentHealth = capacity;
+  }
+
+  private currentHealth: number;
   private lastAcceptedDamageAt = Number.NEGATIVE_INFINITY;
 
   get current(): number {
@@ -9,11 +13,11 @@ export class PlayerHealth {
   }
 
   get maximum(): number {
-    return GAMEPLAY.player.maxHealth;
+    return this.capacity;
   }
 
   get isAlive(): boolean {
-    return this.currentHealth > 0;
+    return this.current > 0;
   }
 
   tryDamage(amount: number, now: number): boolean {
@@ -22,7 +26,10 @@ export class PlayerHealth {
       return false;
     }
 
-    this.currentHealth = Math.max(0, this.currentHealth - acceptedAmount);
+    this.currentHealth = Math.max(
+      0,
+      Math.round((this.current - acceptedAmount) * 10) / 10,
+    );
     this.lastAcceptedDamageAt = now;
     return true;
   }
@@ -34,10 +41,10 @@ export class PlayerHealth {
   }
 
   recover() {
-    this.currentHealth = Math.min(this.maximum, this.currentHealth + 1);
+    this.currentHealth = Math.min(this.maximum, this.current + 1);
   }
   reset(): void {
-    this.currentHealth = GAMEPLAY.player.maxHealth;
+    this.currentHealth = this.maximum;
     this.lastAcceptedDamageAt = Number.NEGATIVE_INFINITY;
   }
 }

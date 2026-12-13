@@ -1,6 +1,6 @@
 import { control } from "./control";
 import { AbilityModel } from "./AbilityModel";
-import { BoomerangModel } from "./BoomerangModel";
+import { BladeWeapon, type Weapon } from "./BladeWeapon";
 import { PlayerHealth } from "./PlayerHealth";
 import { bossDamage } from "./RockBeast";
 import { Enemy, dist, bearing, step, timer, type Kind } from "./Encounter";
@@ -16,7 +16,10 @@ import {
 import { GAMEPLAY as G } from "../config/gameplay";
 import type { Vec2, BoomerangPhase } from "../types";
 import { nodes, rocks as worldRocks } from "../world";
-import type { SoundName } from "../systems/AudioController";
+type SoundName = Exclude<
+  keyof typeof import("../systems/sounds/cues").cues,
+  "flight" | "breeze" | "turn"
+>;
 
 type Effect = Vec2 & {
   type:
@@ -41,14 +44,20 @@ type Effect = Vec2 & {
   kind?: Kind;
   value?: number;
 };
-const tick = 5;
-export class Run {
+export interface GameSimulation {
+  advance(ms: number): void;
+}
+export type GameMode = "arena" | "adventure";
+export const tick = 5;
+export class Run implements GameSimulation {
+  mode: GameMode = "adventure";
+  candidates = 0;
   p = { x: 300, y: 360 };
   aim = { x: 850, y: 360 };
   move = { x: 0, y: 0 };
   health = new PlayerHealth();
   skill = new AbilityModel();
-  disc = new BoomerangModel();
+  disc: Weapon = new BladeWeapon();
   stage = 0;
   wave = 0;
   elapsed = 0;
@@ -64,7 +73,7 @@ export class Run {
   heals = 0;
   spinHits = 0;
   enemies: Enemy[] = [];
-  shots: (Vec2 & { angle: number; range: number })[] = [];
+  shots: (Vec2 & { owner?: number; angle: number; range: number })[] = [];
   effects: Effect[] = [];
   rocks: Rock[] = [];
   status: "play" | "victory" | "defeat" = "play";
@@ -79,10 +88,12 @@ export class Run {
   hitTime = -5000;
   action = "idle";
   actionTime = 0;
-  private pending?: number;
-  windup = 0;
-  private bufferedSpin = false;
-  throwAngle = 0;
+  get windup() {
+    return this.disc.windup;
+  }
+  get throwAngle() {
+    return this.disc.throwAngle;
+  }
   hurtTime = 0;
   recoilAngle = 0;
   private carry = 0;
@@ -103,7 +114,9 @@ export class Run {
   preview: ReturnType<typeof formation> = [];
   get limit() {
     return this.cleared
-      ? Math.min(nodes.length - 1, this.area.end + 2)
+      ? this.area.next === null
+        ? this.area.end
+        : areas[this.area.next]!.start
       : this.area.end;
   }
   get progress() {
@@ -126,9 +139,9 @@ export class Run {
   }
   get tip() {
     if (this.cleared)
-      return this.stage === 4
+      return this.area.boss
         ? "岩兽已倒下"
-        : "前路已开  ·  沿金色路标前往" + areas[this.stage + 1]!.name;
+        : "前路已开  ·  沿金色路标前往" + areas[this.area.next!]!.name;
     if (this.transition)
       return "注意地面印记  ·  第 " + (this.wave + 1) + " 波";
     if (this.stage === 0) {
@@ -137,7 +150,7 @@ export class Run {
       if (this.fighting) return "飞行时按 F 发动旋风斩  ·  Shift 闪避";
       return "WASD 横移改变回程  ·  接镖前点击可连投";
     }
-    if (this.stage === 4)
+    if (this.area.boss)
       return !this.fighting
         ? "沿火光进入神殿"
         : this.enemies[0]?.boss?.state === "stun"
@@ -223,7 +236,7 @@ export class Run {
   }
   private encounters(dt: number) {
     if (this.cleared) {
-      if (this.stage === 4) {
+      if (this.area.boss) {
         this.transition = timer(this.transition, dt);
         if (!this.transition) {
           this.status = "victory";
@@ -231,7 +244,7 @@ export class Run {
           this.sound("victory");
         }
       } else if (this.progress >= this.limit - 0.22) {
-        this.stage++;
+        this.stage = this.area.next!;
         this.checkpointEnergy = this.skill.energy.value;
         this.enter(false);
       }
@@ -279,18 +292,16 @@ export class Run {
         this.cleared = true;
         this.fighting = false;
         this.shots = [];
-        if (this.stage === 4) this.transition = 900;
+        if (this.area.boss) this.transition = 900;
       }
     }
   }
   queue(aim: Vec2) {
-    if (this.windup) return;
-    this.aim = { ...aim };
-    this.pending = this.elapsed;
+    this.disc.queue(this, aim);
   }
   clearInput() {
     this.move = { x: 0, y: 0 };
-    this.cancelThrow();
+    this.disc.cancelThrow();
     this.dashRequest = this.spinRequest = this.ultRequest = false;
   }
   effect(
@@ -314,8 +325,9 @@ export class Run {
   freeze(ms: number) {
     this.stop = Math.max(this.stop, ms);
   }
-  hurt(source?: Vec2) {
-    if (this.dash || this.spin || !this.health.tryDamage(1, this.clock)) return;
+  hurt(source?: Vec2, damage = 1) {
+    if (this.dash || this.spin || !this.health.tryDamage(damage, this.clock))
+      return;
     this.taken++;
     this.combo = 0;
     this.hurtTime = 250;
@@ -401,7 +413,7 @@ export class Run {
     this.actionTime = timer(this.actionTime, dt);
     this.hurtTime = timer(this.hurtTime, dt);
     const before = this.throws;
-    this.prepareThrow(dt);
+    this.disc.prepareThrow(this, dt);
     control(this, dt);
     if (this.hurtTime >= 110 && !this.spin && !this.dash) {
       // Ease out over the first 140ms. Project every small step against walls.
@@ -410,21 +422,30 @@ export class Run {
         step(this.p, this.recoilAngle, 20 * ((u + dt / 140) ** 2 - u ** 2)),
       );
     }
-    if (this.throws === before) this.flight(dt);
+    if (this.throws === before) this.disc.flight(this, dt);
+    if (this.mode === "arena") return;
     this.enemies = this.enemies.filter((e) => e.hp > 0);
     this.encounters(dt);
     for (const enemy of this.enemies) enemy.update(this, dt);
     // Leave room to read attack poses when a pack closes in.
-    for (const a of this.enemies)
-      for (const b of this.enemies) {
-        if (a.id >= b.id || this.stage === 0) continue;
-        const gap = 62 - dist(a, b);
-        if (gap <= 0) continue;
-        const angle = bearing(a, b),
-          push = Math.min(1, gap / 2);
-        Object.assign(a, this.safe(step(a, angle, -push)));
-        Object.assign(b, this.safe(step(b, angle, push)));
-      }
+    this.candidates = 0;
+    if (this.stage !== 0)
+      for (const a of this.enemies)
+        for (const b of this.enemies) {
+          if (
+            a.id >= b.id ||
+            Math.abs(a.x - b.x) >= 62 ||
+            Math.abs(a.y - b.y) >= 62
+          )
+            continue;
+          this.candidates++;
+          const gap = 62 - dist(a, b);
+          if (gap <= 0) continue;
+          const angle = bearing(a, b),
+            push = Math.min(1, gap / 2);
+          Object.assign(a, this.safe(step(a, angle, -push)));
+          Object.assign(b, this.safe(step(b, angle, push)));
+        }
     this.shots = this.shots.filter((s) => {
       const travel = (dt * G.rangedEnemy.projectileSpeed) / 1000;
       Object.assign(s, step(s, s.angle, travel));
@@ -438,81 +459,5 @@ export class Run {
       }
       return s.range > 0;
     });
-  }
-  private flight(dt: number) {
-    const phase = this.disc.phase;
-    const prev = this.disc.position;
-    this.disc.update(dt, this.p);
-    if (phase === "outbound" || phase === "returning") {
-      const end = this.disc.position;
-      if (this.clock % 15 === 0)
-        this.effect(end, phase === "outbound" ? "trail" : "return", 0);
-      for (const e of this.enemies) {
-        if (!this.disc.canDamage(e.id, this.clock, phase)) continue;
-        // Swept segment includes the final catch snap including during burst.
-        const dx = end.x - prev.x,
-          dy = end.y - prev.y;
-        const t = Math.min(
-          1,
-          Math.max(
-            0,
-            ((e.x - prev.x) * dx + (e.y - prev.y) * dy) /
-              (dx * dx + dy * dy || 1),
-          ),
-        );
-        if (
-          dist(e, { x: prev.x + dx * t, y: prev.y + dy * t }) <=
-          e.radius + G.boomerang.collisionRadius
-        ) {
-          this.hit(e, phase, prev);
-          this.disc.markDamaged(e.id, this.clock, phase);
-        }
-      }
-      if (this.disc.phase === "ready") {
-        this.action = "catch";
-        this.actionTime = 115;
-        this.effect(this.p, "catch", 0);
-        this.sound("catch");
-      }
-    }
-    // Claim a buffered click on the catch tick, before the buffer expires.
-    this.beginThrow();
-  }
-  private cancelThrow() {
-    this.pending = undefined;
-    this.windup = 0;
-    this.bufferedSpin = false;
-  }
-  private beginThrow() {
-    if (this.pending === undefined) return;
-    const wait = this.elapsed - this.pending;
-    if (wait > G.boomerang.bufferMs) this.pending = undefined;
-    else if (this.disc.phase === "ready") {
-      this.pending = undefined;
-      this.wait = wait;
-      this.windup = G.boomerang.windupMs;
-    }
-  }
-  private prepareThrow(dt: number) {
-    this.beginThrow();
-    if (!this.windup) return;
-    if (this.dashRequest && this.skill.canDash()) {
-      this.cancelThrow();
-      return;
-    }
-    this.bufferedSpin ||= this.spinRequest;
-    this.spinRequest = false;
-    this.windup = timer(this.windup, dt);
-    if (this.windup) return;
-    const direction = { x: this.aim.x - this.p.x, y: this.aim.y - this.p.y };
-    if (this.disc.throwAt(this.p, direction, this.clock)) {
-      this.throwAngle = bearing(this.p, this.aim);
-      this.throws++;
-      this.action = "throw";
-      this.actionTime = 230;
-      this.sound("throw");
-      this.spinRequest = this.bufferedSpin;
-    }
-    this.bufferedSpin = false;
   }
 }

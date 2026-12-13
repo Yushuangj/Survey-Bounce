@@ -1,12 +1,20 @@
 import { expect, test } from "@playwright/test";
 
 test("damages an enemy once per spin and grants energy", async ({ page }) => {
+  // Freeze between arranging the in-range disc and pressing F. A delayed
+  // browser input can otherwise let the disc travel past the target.
+  const start = new Date("2026-01-01T00:00:00Z");
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(new Date(+start + 1000));
   await page.goto("/?test=1");
+  await page.clock.runFor(320);
+  await expect(page.locator("#game-status")).toContainText("playing");
   await page.evaluate(() => window.__GAME_DEBUG__!.startScenario("spin-hit"));
   const before = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
   await page.keyboard.press("KeyF");
-  await page.waitForTimeout(700);
+  await page.clock.runFor(700);
   const after = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
+  expect(after.spinHits - before.spinHits).toBe(1);
   expect(after.energy - before.energy).toBe(3);
   expect(before.enemyHp - after.enemyHp).toBe(3);
 });

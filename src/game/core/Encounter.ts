@@ -62,6 +62,7 @@ export class Enemy {
       if (dist(this, run.p) < G.meleeEnemy.attackRange + 12) run.hurt(this);
     } else {
       run.shots.push({
+        owner: this.id,
         x: this.x,
         y: this.y,
         angle: this.angle,

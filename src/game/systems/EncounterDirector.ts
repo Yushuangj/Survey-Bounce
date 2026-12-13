@@ -1,7 +1,7 @@
 import { nodes, rocks, type Rock } from "../world";
 import type { Vec2 } from "../types";
 export type { Rock };
-export const areas = [
+const regions = [
   {
     name: "晨曦营地",
     start: 0,
@@ -36,6 +36,12 @@ export const areas = [
   },
   { name: "熔火神殿", start: 20, end: 22, roads: [], waves: ["B"], hp: 235 },
 ];
+export const areas = regions.map((region, index) => ({
+  ...region,
+  id: index,
+  next: index + 1 < regions.length ? index + 1 : null,
+  boss: region.waves.includes("B"),
+}));
 export function route(p: Vec2, last = nodes.length - 1) {
   let best = Infinity,
     progress = 0;

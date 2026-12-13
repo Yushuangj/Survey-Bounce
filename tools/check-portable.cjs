@@ -13,9 +13,9 @@ const { pathToFileURL } = require("node:url");
       p.on("request", (r) => {
         if (r.url().startsWith("http")) errors.push(r.url());
       });
-      await p.goto(pathToFileURL("output/Survey-Bounce.html").href);
+      await p.goto(pathToFileURL("output/05/Survey-Bounce.html").href);
       await p.waitForTimeout(500);
-      await p.screenshot({ path: "output/04-title-" + width + ".png" });
+      await p.screenshot({ path: "output/05/title-" + width + ".png" });
       await p.locator("[data-action=start]").click({ timeout: 2500 });
       await p.waitForTimeout(400);
       const click = () => p.mouse.click(width * 0.78, (width * 9) / 32);
@@ -23,7 +23,7 @@ const { pathToFileURL } = require("node:url");
       await p.waitForTimeout(235);
       await p.keyboard.press("f");
       await p.waitForTimeout(120);
-      await p.screenshot({ path: "output/04-wind-" + width + ".png" });
+      await p.screenshot({ path: "output/05/wind-" + width + ".png" });
       await p.keyboard.press("Escape");
       for (const k of ["flash", "shake", "volume-", "music-", "ambience-"])
         await p.locator('[data-action="' + k + '"]').click({ timeout: 2500 });
@@ -84,4 +84,3 @@ const { pathToFileURL } = require("node:url");
     await b.close();
   }
 })();
-

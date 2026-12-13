@@ -596,7 +596,14 @@ function tile(x: number, y: number) {
   return image;
 }
 
-export function drawTerrain(c: C, camera: Point, time: number, _player: Point) {
+export function drawTerrain(
+  c: C,
+  camera: Point,
+  time: number,
+  _player: Point,
+  batch?: import("./TileBatch").TileBatch,
+) {
+  const transform = batch ? c.getTransform() : undefined;
   c.save();
   // Overlap tile gutters so fractional camera offsets and high-DPI rendering
   // never interpolate against the transparent pixels beyond a tile.
@@ -606,9 +613,16 @@ export function drawTerrain(c: C, camera: Point, time: number, _player: Point) {
       x < camera.x + 1280;
       x += size
     ) {
-      c.drawImage(tile(x, y), x - bleed, y - bleed);
+      if (batch && transform)
+        batch.add(
+          tile(x, y),
+          x - bleed + transform.e / transform.a,
+          y - bleed + transform.f / transform.d,
+        );
+      else c.drawImage(tile(x, y), x - bleed, y - bleed);
     }
   }
+  batch?.flush();
   warm(camera);
   if (camera.x < 230 && camera.y < 150)
     for (let i = 0; i < 5; i++) {
@@ -1007,3 +1021,5 @@ function railway(c: C) {
   }
   c.restore();
 }
+
+export { tree, stone, crystal, tuft, lantern };

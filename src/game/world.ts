@@ -1,4 +1,10 @@
 import type { Vec2 } from "./types";
+export const cameraBounds = {
+  left: -480,
+  right: 5960,
+  top: -2750,
+  bottom: 310,
+};
 export type Node = Vec2 & { r: number; stage: number };
 export type Rock = Vec2 & { r: number };
 export const nodes: Node[] = [

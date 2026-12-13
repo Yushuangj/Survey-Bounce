@@ -49,8 +49,11 @@ export class AbilityModel {
     return this.dashCooldown.ready;
   }
 
+  dashFactor = 1;
   consumeDash(): void {
-    this.dashCooldown.start(GAMEPLAY.dash.cooldownMs);
+    this.dashCooldown.start(
+      Math.round(GAMEPLAY.dash.cooldownMs * this.dashFactor),
+    );
   }
 
   update(deltaMs: number): void {

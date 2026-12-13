@@ -12,7 +12,10 @@ export class EnergyMeter {
   }
 
   addActualDamage(amount: number): void {
-    this.current = Math.min(this.maximum, this.current + Math.max(0, amount));
+    this.current = Math.min(
+      this.maximum,
+      Math.round((this.current + Math.max(0, amount)) * 10) / 10,
+    );
   }
 
   consumeAll(): void {

@@ -1,6 +1,6 @@
 // Vite builds a single local JS entry with no dynamic imports or external media.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-const read = (path) => readFileSync("dist/" + path, "utf8");
+const read = (path) => readFileSync("dist/05/" + path, "utf8");
 const html = read("index.html")
   .replace(
     /<script[^>]*src="\/?([^"]+\.js)"[^>]*><\/script>/g,
@@ -18,5 +18,5 @@ if (
   !html.includes("<style>")
 )
   throw Error("Unexpected external dependency in output");
-mkdirSync("output", { recursive: true });
-writeFileSync("output/Survey-Bounce.html", html);
+mkdirSync("output/05", { recursive: true });
+writeFileSync("output/05/Survey-Bounce.html", html);

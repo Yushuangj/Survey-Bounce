@@ -1,3 +1,4 @@
+import { cameraBounds as bounds } from "./world";
 import type { Vec2 } from "./types";
 export const resolution = Math.min(
   1.5,
@@ -18,8 +19,10 @@ export class Camera {
     const dx = (this.pointer.x - 640) * 0.13,
       dy = (this.pointer.y - 360) * 0.15;
     this.x +=
-      weight * (Math.max(-480, Math.min(5960, p.x - 640 + dx)) - this.x);
+      weight *
+      (Math.max(bounds.left, Math.min(bounds.right, p.x - 640 + dx)) - this.x);
     this.y +=
-      weight * (Math.max(-2750, Math.min(310, p.y - 360 + dy)) - this.y);
+      weight *
+      (Math.max(bounds.top, Math.min(bounds.bottom, p.y - 360 + dy)) - this.y);
   }
 }

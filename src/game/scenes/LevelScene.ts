@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { Run } from "../core/Run";
 import { rocks } from "../world";
 import { Camera } from "../camera";
+import { createLayer } from "../TileBatch";
 import { paint } from "../field";
 import { Interface, type View } from "../interface";
 import { AudioController } from "../systems/AudioController";
@@ -30,6 +31,11 @@ export class LevelScene extends Phaser.Scene {
   }
   create() {
     const canvas = this.game.canvas;
+    const batch =
+      import.meta.env.DEV &&
+      new URLSearchParams(location.search).get("render") === "gl"
+        ? createLayer(canvas)
+        : undefined;
     this.frame = canvas.getContext("2d")!;
     this.audioFx.setMusic(this.music);
     this.audioFx.setAmbience(this.ambience);
@@ -46,6 +52,7 @@ export class LevelScene extends Phaser.Scene {
         this.mode === "title" ? this.time.now : undefined,
         this.deathTime,
         this.view,
+        batch,
       );
       ctx.restore();
     });
@@ -128,7 +135,23 @@ export class LevelScene extends Phaser.Scene {
       delete window.__GAME_DEBUG__;
     });
   }
+  private titleOptions = false;
   private command(action: string) {
+    if (action === "arena") {
+      location.hash = "arena";
+      location.reload();
+      return;
+    }
+    if (action === "settings") {
+      this.titleOptions = true;
+      this.mode = "pause";
+      return;
+    }
+    if (this.titleOptions && (action === "resume" || action === "restart")) {
+      this.titleOptions = false;
+      this.mode = "title";
+      return;
+    }
     if (action.startsWith("music") || action.startsWith("ambience")) {
       const id = action.startsWith("music") ? "music" : "ambience";
       this[id] = Phaser.Math.Clamp(
@@ -214,6 +237,7 @@ export class LevelScene extends Phaser.Scene {
     );
     const boss = r.enemies.find((e) => e.kind === "boss");
     this.ui.update({
+      settings: this.titleOptions,
       mode: this.mode,
       stage: r.stage,
       name: r.area.name,

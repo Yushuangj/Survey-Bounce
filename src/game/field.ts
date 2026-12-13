@@ -25,6 +25,7 @@ export function paint(
   title: number | undefined,
   death: number,
   v: Camera,
+  batch?: import("./TileBatch").TileBatch,
 ) {
   const t = title ?? r.clock;
   c.save();
@@ -59,6 +60,15 @@ export function paint(
     c.restore();
     return;
   }
+  if (batch) {
+    c.clearRect(0, 0, 1280, 720);
+    const layer = batch.gl.canvas as HTMLCanvasElement;
+    if (layer.width !== c.canvas.width) {
+      layer.width = c.canvas.width;
+      layer.height = c.canvas.height;
+    }
+    if (batch.gl.isContextLost()) batch = undefined;
+  }
   c.translate(-v.x, -v.y);
   const shock = r.effects.find(
     (e) =>
@@ -69,7 +79,7 @@ export function paint(
     const k = (1 - shock.age / 110) * (shock.type === "double" ? 2 : 5);
     c.translate(k * Math.sin(t * 0.19), k * Math.cos(t * 0.23));
   }
-  drawTerrain(c, v, t, r.p);
+  drawTerrain(c, v, t, r.p, batch);
   const on = (p: Vec2) =>
     Math.abs(p.x - v.x - 640) < 775 && Math.abs(p.y - v.y - 360) < 490;
   const ring = (p: Vec2, d: number, color: string, width = 2, fill = false) => {
@@ -112,7 +122,7 @@ export function paint(
     ring(point, 32, red, 2, true);
     ring(point, 32 + (36 * r.transition) / 900, "#fff2b5", 2);
   }
-  if (!r.cleared && r.stage < 4) {
+  if (!r.cleared && !r.area.boss) {
     const center = nodes[r.area.end]!,
       next = nodes[r.area.end + 1]!,
       a = bearing(center, next);
@@ -434,7 +444,7 @@ export function paint(
       Math.abs(target.x - v.x - 640) > 590 ||
       Math.abs(target.y - v.y - 360) > 285) &&
     dist(target, r.p) > 90 &&
-    !(r.cleared && r.stage === 4)
+    !(r.cleared && r.area.boss)
   ) {
     const a = bearing(r.p, target),
       m = step(r.p, a, 102 + 6 * Math.sin(t * 0.004));

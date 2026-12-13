@@ -1,3 +1,4 @@
+import { areas } from "./EncounterDirector";
 import { GAMEPLAY } from "../config/gameplay";
 import bankUrl from "./sounds/foley.mp3?inline";
 import fieldUrl from "./sounds/terraces.mp3?inline";
@@ -257,7 +258,7 @@ export class AudioController {
       this.ending = undefined;
       this.playing = true;
     }
-    const track = stage === 4 ? 1 : 0;
+    const track = areas[stage]?.boss ? 1 : 0;
     if (track !== this.trackIndex) {
       fadeOut(this.theme, now);
       this.trackIndex = track;

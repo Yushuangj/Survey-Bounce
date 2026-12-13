@@ -1,4 +1,5 @@
 export type View = {
+  settings?: boolean;
   mode: "title" | "play" | "pause" | "victory" | "defeat";
   stage: number;
   name: string;
@@ -32,7 +33,8 @@ const controls = `<div class="controls">
 
 const title = `<section class="title">
   <h1 aria-label="回旋勘测"><small>✦　风 途 纪 行　✦</small>回旋勘测<span>SURVEY BOUNCE</span></h1>
-  <button class="primary" data-action="start">开始勘测 <kbd>Enter</kbd></button>
+  <div class="choices"><button class="primary" data-action="start">单人冒险 <kbd>Enter</kbd></button>
+  <button data-action="arena">多人竞技</button><button data-action="settings">游戏设置</button></div>
   ${controls}
 </section>`;
 
@@ -74,8 +76,8 @@ function modal(s: View) {
   ];
   return `<section class="overlay">
     <div class="dialog panel">
-      <div class="eyebrow">${paused ? "PAUSED" : won ? "SURVEY COMPLETE" : "SURVEY FAILED"}</div>
-      <h2>${paused ? "勘测暂停" : won ? "勘测完成" : "勘测失败"}</h2>
+      <div class="eyebrow">${s.settings ? "OPTIONS" : paused ? "PAUSED" : won ? "SURVEY COMPLETE" : "SURVEY FAILED"}</div>
+      <h2>${s.settings ? "游戏设置" : paused ? "勘测暂停" : won ? "勘测完成" : "勘测失败"}</h2>
       <div class="location">区域 ${two(s.stage + 1)}　<span id="location-name"></span></div>
       ${
         paused
@@ -95,9 +97,9 @@ function modal(s: View) {
               .join("")}</dl>`
       }
       <button class="primary" data-action="${paused ? "resume" : won ? "restart" : "retry"}">
-        ${paused ? "继续勘测" : won ? "再玩一次" : "从检查点重试"} <kbd>${paused ? "Esc" : "R"}</kbd>
+        ${s.settings ? "返回主菜单" : paused ? "继续勘测" : won ? "再玩一次" : "从检查点重试"} <kbd>${paused ? "Esc" : "R"}</kbd>
       </button>
-      ${won ? "" : '<button class="restart" data-action="restart">从头开始</button>'}
+      ${won || s.settings ? "" : '<button class="restart" data-action="restart">从头开始</button>'}
     </div>
     ${paused ? controls : ""}
   </section>`;
