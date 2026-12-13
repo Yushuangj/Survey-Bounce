@@ -1,8 +1,27 @@
-import { describe, expect, it } from "vitest";
-import { countEnemies } from "../../src/game/systems/EncounterDirector";
-
-describe("encounter composition", () => {
-  it("contains 20 enemies and 51 pre-final HP", () => {
-    expect(countEnemies()).toEqual({ total: 20, preFinalHp: 51 });
-  });
+import { it, expect } from "vitest";
+import { areas, landing } from "../../src/game/systems/EncounterDirector";
+import { bossDamage } from "../../src/game/core/RockBeast";
+it("has five checkpoints, enough energy before lair, one final beast", () => {
+  expect(areas).toHaveLength(5);
+  expect(
+    areas
+      .slice(0, -1)
+      .flatMap((a) => a.waves)
+      .join("").length * 3,
+  ).toBeGreaterThan(25);
+  expect(areas[4]?.waves).toEqual(["B"]);
+});
+it("projects a blocked landing into walkable bounds", () => {
+  const p = landing({ x: 600, y: 240 }, [{ x: 600, y: 240, r: 44 }]);
+  expect(Math.hypot(p.x - 600, p.y - 240)).toBeGreaterThanOrEqual(62);
+  const q = landing({ x: -40, y: 999 }, []);
+  expect(Math.hypot(q.x - 300, q.y - 360)).toBeCloseTo(302);
+});
+it("rewards a back return and gives ordinary throws a stun opening", () => {
+  expect(bossDamage("returning", true, false, 1)).toBeGreaterThan(
+    bossDamage("returning", false, false, 1),
+  );
+  expect(bossDamage("outbound", false, true, 1)).toBeGreaterThan(
+    bossDamage("outbound", false, false, 1),
+  );
 });

@@ -1,133 +1,150 @@
-import { GAMEPLAY } from "../config/gameplay";
-import type { EnemyKind } from "../types";
-
-export type EncounterZone = {
-  readonly id: string;
-  readonly centerX: number;
-  readonly practice: number;
-  readonly melee: number;
-  readonly ranged: number;
-};
-
-export type EnemySpawnRequest = {
-  readonly zoneId: string;
-  readonly kind: EnemyKind;
-  readonly x: number;
-  readonly y: number;
-};
-
-export const ENCOUNTERS: readonly EncounterZone[] = [
-  { id: "training", centerX: 500, practice: 1, melee: 0, ranged: 0 },
-  { id: "zone-1", centerX: 1000, practice: 0, melee: 2, ranged: 0 },
-  { id: "zone-2", centerX: 1550, practice: 0, melee: 3, ranged: 0 },
-  { id: "zone-3", centerX: 2150, practice: 0, melee: 2, ranged: 1 },
-  { id: "zone-4", centerX: 2750, practice: 0, melee: 2, ranged: 2 },
-  { id: "zone-5", centerX: 3300, practice: 0, melee: 3, ranged: 1 },
-  { id: "final", centerX: 3950, practice: 0, melee: 2, ranged: 1 },
+import { nodes, rocks, type Rock } from "../world";
+import type { Vec2 } from "../types";
+export type { Rock };
+export const areas = [
+  {
+    name: "晨曦营地",
+    start: 0,
+    end: 3,
+    roads: ["T", "TT"],
+    waves: ["TT", "MM", "MMM"],
+    hp: 5,
+  },
+  {
+    name: "赤岩峡谷",
+    start: 5,
+    end: 8,
+    roads: ["MM", "MM"],
+    waves: ["MMM", "MMMM", "MMMMM", "MMMMMM"],
+    hp: 10,
+  },
+  {
+    name: "遗迹矿谷",
+    start: 10,
+    end: 13,
+    roads: ["R", "MR"],
+    waves: ["MRR", "MMMR", "MMRR", "RMMRM"],
+    hp: 12,
+  },
+  {
+    name: "幽光水境",
+    start: 15,
+    end: 18,
+    roads: ["MR", "RMM"],
+    waves: ["MMRR", "RMMMR", "MMMRRR", "MRMRM"],
+    hp: 13,
+  },
+  { name: "熔火神殿", start: 20, end: 22, roads: [], waves: ["B"], hp: 235 },
 ];
-
-const enemyHealth = (kind: EnemyKind): number => {
-  if (kind === "practice") {
-    return GAMEPLAY.meleeEnemy.maxHealth;
-  }
-
-  return kind === "melee"
-    ? GAMEPLAY.meleeEnemy.maxHealth
-    : GAMEPLAY.rangedEnemy.maxHealth;
-};
-
-export function countEnemies(): { total: number; preFinalHp: number } {
-  let total = 0;
-  let preFinalHp = 0;
-
-  for (const zone of ENCOUNTERS) {
-    total += zone.practice + zone.melee + zone.ranged;
-
-    if (zone.id !== "final") {
-      preFinalHp +=
-        zone.practice * enemyHealth("practice") +
-        zone.melee * enemyHealth("melee") +
-        zone.ranged * enemyHealth("ranged");
+export function route(p: Vec2, last = nodes.length - 1) {
+  let best = Infinity,
+    progress = 0;
+  for (let i = 0; i < last; i++) {
+    const a = nodes[i]!,
+      b = nodes[i + 1]!,
+      dx = b.x - a.x,
+      dy = b.y - a.y;
+    const u = Math.min(
+      1,
+      Math.max(0, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy)),
+    );
+    const d = (p.x - a.x - u * dx) ** 2 + (p.y - a.y - u * dy) ** 2;
+    if (d < best) {
+      best = d;
+      progress = i + u;
     }
   }
-
-  return { total, preFinalHp };
+  return progress;
 }
-
-const offsets: ReadonlyArray<Readonly<{ x: number; y: number }>> = [
-  { x: -72, y: -82 },
-  { x: 78, y: 74 },
-  { x: -96, y: 104 },
-  { x: 94, y: -108 },
-  { x: 12, y: 118 },
-  { x: -20, y: -4 },
-];
-
-export class EncounterDirector {
-  private readonly spawnedZones = new Set<string>();
-  private spawnedEnemyCount = 0;
-
-  update(playerX: number): EnemySpawnRequest[] {
-    const requests: EnemySpawnRequest[] = [];
-    for (const zone of ENCOUNTERS) {
-      if (
-        this.spawnedZones.has(zone.id) ||
-        Math.abs(playerX - zone.centerX) > 500
-      ) {
-        continue;
-      }
-
-      this.spawnedZones.add(zone.id);
-      requests.push(...this.requestsForZone(zone));
-    }
-
-    this.spawnedEnemyCount += requests.length;
-    return requests;
-  }
-
-  forceSpawnRemaining(): EnemySpawnRequest[] {
-    const requests: EnemySpawnRequest[] = [];
-    for (const zone of ENCOUNTERS) {
-      if (this.spawnedZones.has(zone.id)) {
-        continue;
-      }
-
-      this.spawnedZones.add(zone.id);
-      requests.push(...this.requestsForZone(zone));
-    }
-
-    this.spawnedEnemyCount += requests.length;
-    return requests;
-  }
-
-  isZoneSpawned(zoneId: string): boolean {
-    return this.spawnedZones.has(zoneId);
-  }
-
-  get totalSpawned(): number {
-    return this.spawnedEnemyCount;
-  }
-
-  get allZonesSpawned(): boolean {
-    return this.spawnedZones.size === ENCOUNTERS.length;
-  }
-
-  private requestsForZone(zone: EncounterZone): EnemySpawnRequest[] {
-    const kinds: EnemyKind[] = [
-      ...Array.from({ length: zone.practice }, () => "practice" as const),
-      ...Array.from({ length: zone.melee }, () => "melee" as const),
-      ...Array.from({ length: zone.ranged }, () => "ranged" as const),
-    ];
-
-    return kinds.map((kind, index) => {
-      const offset =
-        kinds.length === 1 ? { x: 0, y: 0 } : offsets[index % offsets.length]!;
-      return {
-        zoneId: zone.id,
-        kind,
-        x: zone.centerX + offset.x,
-        y: GAMEPLAY.world.height / 2 + offset.y,
-      };
-    });
-  }
+export function at(u: number) {
+  const i = Math.min(nodes.length - 2, Math.max(0, Math.floor(u))),
+    a = nodes[i]!,
+    b = nodes[i + 1]!;
+  const f = Math.min(1, Math.max(0, u - i));
+  return { x: a.x + f * (b.x - a.x), y: a.y + f * (b.y - a.y) };
 }
+// Project onto the union of tapered disks. A locked exit truncates the walkable chain.
+export function landing(
+  p: Vec2,
+  obstacles: Rock[] = rocks,
+  radius = 18,
+  last = nodes.length - 1,
+) {
+  let x = p.x,
+    y = p.y,
+    best = Infinity;
+  for (let i = 0; i < last; i++) {
+    const a = nodes[i]!,
+      b = nodes[i + 1]!,
+      dx = b.x - a.x,
+      dy = b.y - a.y;
+    const d2 = dx * dx + dy * dy,
+      dr = b.r - a.r;
+    const offX = p.x - a.x,
+      offY = p.y - a.y;
+    const u = Math.min(
+      1,
+      Math.max(
+        0,
+        (offX * dx +
+          offY * dy +
+          (dr * Math.abs(offX * dy - offY * dx)) / Math.sqrt(d2 - dr * dr)) /
+          d2,
+      ),
+    );
+    const vx = offX - u * dx,
+      vy = offY - u * dy,
+      d = Math.hypot(vx, vy);
+    const outer = d - (a.r + dr * u - radius);
+    if (outer <= 0) {
+      x = p.x;
+      y = p.y;
+      break;
+    }
+    if (outer < best) {
+      best = outer;
+      x = p.x - (vx * outer) / d;
+      y = p.y - (vy * outer) / d;
+    }
+  }
+  // The camp lodge sits on the northwestern edge of the meadow.
+  if (x < 170 + radius && y < 224 + radius) {
+    if (170 - x < 224 - y) x = 170 + radius;
+    else y = 224 + radius;
+  }
+  for (const stone of obstacles) {
+    const dx = x - stone.x,
+      dy = y - stone.y,
+      d = Math.hypot(dx, dy),
+      min = stone.r + radius;
+    if (d < min) {
+      x = stone.x + (d ? dx / d : 1) * min;
+      y = stone.y + (d ? dy / d : 0) * min;
+    }
+  }
+  return { x, y };
+}
+export function formation(stage: number, wave: number, player: Vec2) {
+  const area = areas[stage]!,
+    c = nodes[area.end]!;
+  const group = area.waves[wave]!;
+  return Array.from(group, (letter, i) => {
+    const a = (i / group.length) * 2 * Math.PI + wave * 1.23 + 0.3;
+    let point = { x: c.x + Math.cos(a) * 300, y: c.y + Math.sin(a) * 210 };
+    if (letter === "B") point = { x: c.x, y: c.y + 65 };
+    if (Math.hypot(point.x - player.x, point.y - player.y) < 190) {
+      point = { x: c.x + Math.cos(a) * 112, y: c.y + Math.sin(a) * 100 };
+      if (Math.hypot(point.x - player.x, point.y - player.y) < 150)
+        point = { x: c.x - Math.cos(a) * 115, y: c.y - Math.sin(a) * 110 };
+    }
+    return { ...landing(point, rocks, 30, area.end), letter };
+  });
+}
+export const kindOf = (code: string) =>
+  code === "T"
+    ? "practice"
+    : code === "M"
+      ? "melee"
+      : code === "R"
+        ? "ranged"
+        : "boss";

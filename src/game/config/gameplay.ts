@@ -1,31 +1,32 @@
 export const GAMEPLAY = {
   viewport: { width: 1280, height: 720 },
-  world: { width: 4200, height: 960 },
+
   player: {
     maxHealth: 3,
     collisionRadius: 18,
-    moveSpeed: 220,
-    hitInvulnerabilityMs: 800,
+    moveSpeed: 270,
+    hitInvulnerabilityMs: 1000,
   },
   dash: {
-    durationMs: 100,
-    distance: 160,
-    cooldownMs: 1000,
+    durationMs: 120,
+    distance: 145,
+    cooldownMs: 800,
   },
   boomerang: {
     range: 360,
-    outboundSpeed: 520,
-    returnSpeed: 620,
+    outboundSpeed: 680,
+    returnSpeed: 850,
     catchRadius: 28,
-    collisionRadius: 14,
+    windupMs: 70,
+    collisionRadius: 40,
     damage: 1,
-    hitCooldownMs: 300,
+    bufferMs: 150,
   },
   spin: {
     durationMs: 200,
     radius: 120,
-    damage: 2,
-    normalCooldownMs: 10_000,
+    damage: 3,
+    normalCooldownMs: 5000,
   },
   enemyFeedback: {
     hitSlowDurationMs: 350,
@@ -34,9 +35,9 @@ export const GAMEPLAY = {
     attackMotionDurationMs: 160,
   },
   ultimate: {
-    maxEnergy: 50,
+    maxEnergy: 25,
     durationMs: 10_000,
-    boomerangSpeedMultiplier: 2,
+    boomerangSpeedMultiplier: 1.35,
     spinCooldownMs: 1000,
   },
   meleeEnemy: {

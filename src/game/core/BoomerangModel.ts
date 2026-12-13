@@ -23,7 +23,8 @@ export class BoomerangModel {
   private travelledDistance = 0;
   private currentPhase: BoomerangPhase = "ready";
   private speedMultiplier = 1;
-  private readonly lastHitByEnemy = new Map<number, number>();
+  private readonly outbound = new Set<number>();
+  private readonly returning = new Set<number>();
 
   get phase(): BoomerangPhase {
     return this.currentPhase;
@@ -33,12 +34,18 @@ export class BoomerangModel {
     return this.currentPosition;
   }
 
+  get origin(): Readonly<Vec2> {
+    return this.throwOrigin;
+  }
+
   get distanceTravelled(): number {
     return this.travelledDistance;
   }
 
   get isMoving(): boolean {
-    return this.currentPhase === "outbound" || this.currentPhase === "returning";
+    return (
+      this.currentPhase === "outbound" || this.currentPhase === "returning"
+    );
   }
 
   setSpeedMultiplier(multiplier: number): void {
@@ -60,7 +67,8 @@ export class BoomerangModel {
     this.throwDirection = normalisedDirection;
     this.travelledDistance = 0;
     this.currentPhase = "outbound";
-    this.lastHitByEnemy.clear();
+    this.outbound.clear();
+    this.returning.clear();
     void now;
     return true;
   }
@@ -70,7 +78,9 @@ export class BoomerangModel {
 
     if (this.currentPhase === "outbound") {
       const step =
-        (GAMEPLAY.boomerang.outboundSpeed * this.speedMultiplier * safeDeltaMs) /
+        (GAMEPLAY.boomerang.outboundSpeed *
+          this.speedMultiplier *
+          safeDeltaMs) /
         1000;
       this.travelledDistance = Math.min(
         GAMEPLAY.boomerang.range,
@@ -137,26 +147,22 @@ export class BoomerangModel {
     }
   }
 
-  canDamage(enemyId: number, now: number): boolean {
-    if (!this.isMoving) {
-      return false;
-    }
-
-    const lastHitAt = this.lastHitByEnemy.get(enemyId);
-    return (
-      lastHitAt === undefined ||
-      now - lastHitAt >= GAMEPLAY.boomerang.hitCooldownMs
-    );
+  canDamage(id: number, _now: number, phase = this.phase): boolean {
+    return phase === "outbound"
+      ? !this.outbound.has(id)
+      : phase === "returning" && !this.returning.has(id);
   }
-
-  markDamaged(enemyId: number, now: number): void {
-    this.lastHitByEnemy.set(enemyId, now);
+  markDamaged(id: number, _now: number, phase = this.phase) {
+    (phase === "outbound" ? this.outbound : this.returning).add(id);
   }
-
+  doubleHit(id: number) {
+    return this.outbound.has(id);
+  }
   reset(playerPosition: Vec2 = this.currentPosition): void {
     this.currentPosition = { ...playerPosition };
     this.travelledDistance = 0;
     this.currentPhase = "ready";
-    this.lastHitByEnemy.clear();
+    this.outbound.clear();
+    this.returning.clear();
   }
 }

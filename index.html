@@ -3,13 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="回旋勘测：俯视角回旋镖动作游戏"
-    />
+    <meta name="description" content="回旋勘测：俯视角回旋镖动作游戏" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%232a7f7f'/%3E%3Cpath d='M32 13v38M13 32h38' stroke='%23f3dfab' stroke-width='7' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='32' r='8' fill='%23c9862b'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2096%2096%22%3E%0A%3Cdefs%3E%0A%3CradialGradient%20id%3D%22sea%22%3E%3Cstop%20stop-color%3D%22%2324b8b5%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23073047%22%2F%3E%3C%2FradialGradient%3E%0A%3ClinearGradient%20id%3D%22ice%22%20x2%3D%220%22%20y2%3D%221%22%3E%3Cstop%20stop-color%3D%22%23fff%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23bafaff%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%234a94cb%22%2F%3E%3C%2FlinearGradient%3E%0A%3Cg%20id%3D%22wing%22%3E%3Cpath%20fill%3D%22url%28%23ice%29%22%20d%3D%22M-5%20-6%20C-21%20-33%201%20-53%2027%20-35%20Q5%20-37%206%20-7Z%22%2F%3E%3Cpath%20fill%3D%22white%22%20d%3D%22M-7%20-9%20C-20%20-38%205%20-50%2027%20-35%20Q-6%20-42%20-7%20-9Z%22%2F%3E%3C%2Fg%3E%0A%3C%2Fdefs%3E%0A%3Crect%20width%3D%2296%22%20height%3D%2296%22%20rx%3D%2224%22%20fill%3D%22url%28%23sea%29%22%2F%3E%0A%3Cg%20transform%3D%22translate%2848%2048%29%22%3E%3Cuse%20href%3D%22%23wing%22%2F%3E%3Cuse%20href%3D%22%23wing%22%20transform%3D%22rotate%2890%29%22%2F%3E%3Cuse%20href%3D%22%23wing%22%20transform%3D%22rotate%28180%29%22%2F%3E%3Cuse%20href%3D%22%23wing%22%20transform%3D%22rotate%28270%29%22%2F%3E%0A%3Ccircle%20r%3D%2214%22%20stroke%3D%22%23112b40%22%20stroke-width%3D%223%22%20fill%3D%22%23ffb938%22%2F%3E%3Cpath%20d%3D%22M0%20-10L8%200%200%2010%20-8%200Z%22%20fill%3D%22%23fff6b0%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"
     />
     <title>回旋勘测 / Survey Bounce</title>
   </head>
@@ -20,7 +17,8 @@
         aria-label="回旋勘测游戏画布"
         tabindex="0"
       ></section>
-      <p id="game-status" role="status" aria-live="polite">loading</p>
+      <div id="ui"></div>
+      <p hidden id="game-status" role="status" aria-live="polite">loading</p>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>

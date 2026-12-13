@@ -18,11 +18,7 @@ export class PlayerHealth {
 
   tryDamage(amount: number, now: number): boolean {
     const acceptedAmount = Math.max(0, amount);
-    if (
-      acceptedAmount === 0 ||
-      !this.isAlive ||
-      this.isInvulnerable(now)
-    ) {
+    if (acceptedAmount === 0 || !this.isAlive || this.isInvulnerable(now)) {
       return false;
     }
 
@@ -33,11 +29,13 @@ export class PlayerHealth {
 
   isInvulnerable(now: number): boolean {
     return (
-      now - this.lastAcceptedDamageAt <
-      GAMEPLAY.player.hitInvulnerabilityMs
+      now - this.lastAcceptedDamageAt < GAMEPLAY.player.hitInvulnerabilityMs
     );
   }
 
+  recover() {
+    this.currentHealth = Math.min(this.maximum, this.currentHealth + 1);
+  }
   reset(): void {
     this.currentHealth = GAMEPLAY.player.maxHealth;
     this.lastAcceptedDamageAt = Number.NEGATIVE_INFINITY;

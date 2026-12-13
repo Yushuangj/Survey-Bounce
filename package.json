@@ -1,17 +1,17 @@
 {
   "name": "survey-bounce",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.4.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node tools/portable.mjs",
     "preview": "vite preview",
     "assets:build": "python tools/build_asset_atlas.py",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "verify": "tsc --noEmit && vitest run && vite build"
+    "verify": "tsc --noEmit && vitest run && vite build && node tools/portable.mjs"
   },
   "dependencies": {
     "phaser": "4.2.1"

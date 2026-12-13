@@ -14,7 +14,9 @@ describe("BoomerangModel", () => {
     expect(model.canDamage(7, 2000)).toBe(true);
     model.markDamaged(7, 2000);
     expect(model.canDamage(7, 2299)).toBe(false);
-    expect(model.canDamage(7, 2300)).toBe(true);
+    expect(model.canDamage(7, 2300)).toBe(false);
+    model.update(530, { x: 100, y: 100 });
+    expect(model.canDamage(7, 2301)).toBe(true);
   });
 
   it("cannot throw while out and can spin only while moving", () => {

@@ -28,12 +28,7 @@ export class AbilityModel {
     this.energy.consumeAll();
     this.ultimateTimeRemainingMs = GAMEPLAY.ultimate.durationMs;
 
-    if (
-      !this.fCooldown.ready &&
-      this.fCooldown.remainingMs > GAMEPLAY.ultimate.spinCooldownMs
-    ) {
-      this.fCooldown.setRemaining(GAMEPLAY.ultimate.spinCooldownMs);
-    }
+    this.fCooldown.setRemaining(0);
 
     return true;
   }

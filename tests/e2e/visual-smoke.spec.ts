@@ -12,6 +12,6 @@ test("renders the final game without console errors", async ({ page }) => {
   await expect(page.locator("canvas")).toBeVisible();
   await page.waitForTimeout(1500);
   const snapshot = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
-  expect(snapshot.assetMode).toBe("atlas");
+  expect(snapshot.assetMode).toBe("painted");
   expect(errors).toEqual([]);
 });
