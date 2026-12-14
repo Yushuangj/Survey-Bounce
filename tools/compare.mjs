@@ -3,7 +3,7 @@ import {chromium} from "@playwright/test"
 import {resolve} from "node:path"
 import {writeFileSync} from "node:fs"
 const dir="output/051/"
-const browser=await chromium.launch()
+const browser=await chromium.launch({channel:"chromium"})
 try{
  const p=await browser.newPage({viewport:{width:1280,height:720}})
  for(const [name,path] of [["Frozen",dir+"base/src05/src/game"],["Current","src/game"],["Tiles","src/game"]]){

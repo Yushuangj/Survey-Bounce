@@ -6,11 +6,11 @@ const paired = process.argv[3];
 const version = process.argv[2] || "current",
   base = version === "base",
   soak = version === "soak";
-const dir = "output/05/";
+const dir = "output/051/";
 const result = await build({
   configFile: false,
   resolve: {
-    alias: { "@game": resolve(base ? dir + "base/src/game" : "src/game") },
+    alias: { "@game": resolve(base ? dir + "base/src05/src/game" : "src/game") },
   },
   build: {
     write: false,
@@ -33,7 +33,7 @@ const glCode =
         })
       )[0].output[0].code
     : "";
-const b = await chromium.launch();
+const b = await chromium.launch({channel:"chromium"});
 try {
   for (const mode of soak || paired ? ["720"] : ["720", "1080", "auto"]) {
     const width = mode === "720" ? 1280 : 1920;

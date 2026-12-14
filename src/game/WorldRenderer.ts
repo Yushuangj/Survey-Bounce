@@ -193,7 +193,8 @@ class SpriteBatch {
 }
 
 export function enabled() {
-  return new URLSearchParams(location.search).get("render") === "gl";
+  const selection = new URLSearchParams(location.search).get("render");
+  return (selection ?? document.documentElement.dataset.renderer) === "gl";
 }
 
 export function switchBackend() {

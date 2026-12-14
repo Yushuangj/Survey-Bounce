@@ -8,6 +8,11 @@ const mode = process.argv[2] || "visual",
   visual = mode === "visual",
   soak = mode === "soak",
   quick = mode === "quick";
+// A running suite may be asked to finish after its current stage.
+if (mode === "matrix" && fs.existsSync("output/051/pause-matrix")) {
+  console.log("Matrix deferred by operator. No additional GPU work started.");
+  process.exit(0);
+}
 const code = {};
 for (const key of ["old", "current"]) {
   const root = key === "old" ? "output/051/base/src05/src" : "src";
@@ -39,7 +44,10 @@ try {
     featureStatus: gpu.featureStatus,
     device: gpu.auxAttributes.glRenderer,
     canvas:
-      gpu.featureStatus.canvas ?? gpu.featureStatus.canvas_2d ?? "unknown",
+      gpu.featureStatus["2d_canvas"] ??
+      gpu.featureStatus.canvas ??
+      gpu.featureStatus.canvas_2d ??
+      "unknown",
     webgl: gpu.featureStatus.webgl,
     browser: b.version(),
     headed: !!process.env.WINDOWED,
@@ -48,7 +56,7 @@ try {
   if (!/RTX 5060 Laptop/.test(meta.device) || meta.webgl !== "enabled")
     throw Error("hardware required");
   const cases = process.argv.slice(3);
-  if(soak&&!cases.length)cases.push("tour");
+  if (soak && !cases.length) cases.push("tour");
   if (mode === "matrix" && !cases.length)
     cases.push(
       "mob100",
@@ -104,6 +112,7 @@ try {
             label,
             width,
             gl: variant === "gl",
+            timers: mode === "matrix",
             auto: res === "auto",
             visual,
             warmup: quick ? 500 : 5000,

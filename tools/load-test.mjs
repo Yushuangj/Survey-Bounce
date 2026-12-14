@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url"
 import { writeFileSync } from "node:fs"
 import assert from "node:assert/strict"
 const root="output/051/"
-const b=await chromium.launch()
+const b=await chromium.launch({channel:"chromium"})
 const results=[]
 try{
  for(const width of [1280,1920])for(let i=0;i<3;i++)for(const name of i===1?["Survey-Bounce","base/Survey-Bounce"]:["base/Survey-Bounce","Survey-Bounce"]){

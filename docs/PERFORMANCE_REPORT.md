@@ -1,3 +1,5 @@
+> 0.5.1 的独显测量与测试结果见 [新版本记录](WEBGL_051.md)。下方保留 0.5 历史资料。
+
 # 0.5 性能报告
 The measured browser used ANGLE Vulkan SwiftShader. These results describe the local automated workload, not native RTX 5060 throughput.
 

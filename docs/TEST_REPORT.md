@@ -1,3 +1,5 @@
+> 0.5.1 的独显测量与测试结果见 [新版本记录](WEBGL_051.md)。下方保留 0.5 历史资料。
+
 # 0.5 测试记录 · 2026-12-13
 Automated checks ran locally on Windows. No public deployment, second physical machine or external testers were involved.
 

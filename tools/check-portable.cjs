@@ -14,7 +14,7 @@ const { pathToFileURL } = require("node:url");
         if (r.url().startsWith("http")) errors.push(r.url());
       });
       await p.goto(
-        pathToFileURL("output/051/Survey-Bounce.html").href + "?render=gl",
+        pathToFileURL("output/051/Survey-Bounce-WebGL.html").href,
       );
       await p.waitForTimeout(500);
       await p.screenshot({ path: "output/051/title-" + width + ".png" });

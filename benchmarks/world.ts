@@ -53,13 +53,23 @@ export function fixture(label, gl, width) {
   const camera = { x: center.x - 640.25, y: center.y - 360.75 };
   function frame(i, still = false) {
     const start = performance.now();
-    if (label==="tour" && i%900===0){
-      run.stage=(i/900)%5
-      run.retry()
-      center=nodes[run.area.end]
-      run.p={x:center.x-120,y:center.y}
-      camera.y=center.y-360.75
-      run.enemies=Array.from({length:run.stage===4?1:10},(_,j)=>new Enemy(j+1,run.stage===4?"boss":"melee",center.x+35*j,center.y-80,999))
+    if (label === "tour" && i % 900 === 0) {
+      run.stage = (i / 900) % 5;
+      run.retry();
+      center = nodes[run.area.end];
+      run.p = { x: center.x - 120, y: center.y };
+      camera.y = center.y - 360.75;
+      run.enemies = Array.from(
+        { length: run.stage === 4 ? 1 : 10 },
+        (_, j) =>
+          new Enemy(
+            j + 1,
+            run.stage === 4 ? "boss" : "melee",
+            center.x + 35 * j,
+            center.y - 80,
+            999,
+          ),
+      );
     }
     if (!still && !duel) run.advance(15);
     const age = still ? 130 : (i * 15) % 450;
@@ -70,7 +80,7 @@ export function fixture(label, gl, width) {
         angle: j,
         range: 500,
       }));
-    if (still || label==="tour" || label.startsWith("spin")) {
+    if (still || label === "tour" || label.startsWith("spin")) {
       run.effects = [];
       for (let j = 0; j < (label.startsWith("spin") ? n : 1); j++) {
         run.effect(
@@ -121,6 +131,7 @@ export async function measure({
   auto,
   duration,
   warmup,
+  timers,
   visual,
 }) {
   let seed = 707;
@@ -148,6 +159,39 @@ export async function measure({
       ctx.drawImage(el, 0, 0);
     return out.toDataURL();
   }
+  // Sparse per-context samples for the optional extended suite. Never wait
+  // synchronously or combine independent GPU timelines into a frame duration.
+  const passes =
+    gl && timers
+      ? [gpu.ground.gl, gpu.sprites.gl].map((g) => {
+          const ext = g.getExtension("EXT_disjoint_timer_query_webgl2");
+          let active = null;
+          const ms = [];
+          return {
+            ms,
+            begin() {
+              if (!ext) return;
+              if (active) {
+                if (!g.getQueryParameter(active, g.QUERY_RESULT_AVAILABLE))
+                  return;
+                if (!g.getParameter(ext.GPU_DISJOINT_EXT))
+                  ms.push(g.getQueryParameter(active, g.QUERY_RESULT) / 1e6);
+                g.deleteQuery(active);
+              }
+              active = g.createQuery();
+              if (!active) return;
+              g.beginQuery(ext.TIME_ELAPSED_EXT, active);
+              return true;
+            },
+            end() {
+              g.endQuery(ext.TIME_ELAPSED_EXT);
+            },
+            close() {
+              if (active) g.deleteQuery(active);
+            },
+          };
+        })
+      : [];
   let start = performance.now(),
     last = 0,
     frames = [],
@@ -160,7 +204,12 @@ export async function measure({
     const t = await new Promise(requestAnimationFrame);
     elapsed = t - start - warmup;
     if (elapsed >= duration) break;
+    const sampling =
+      passes.length && elapsed >= 0 && i % 120 === 0
+        ? passes.filter((pass) => pass.begin())
+        : null;
     const row = frame(i++);
+    if (sampling) for (const pass of sampling) pass.end();
     if (!auto && canvas.width !== width) throw Error("native size changed");
     if (gl && canvas.dataset.backend !== "webgl2") throw Error("lost GPU");
     if (document.hidden) throw Error("background page");
@@ -177,7 +226,14 @@ export async function measure({
     }
     last = t;
     if (elapsed >= next) {
-      mem.push([elapsed, performance.memory?.usedJSHeapSize, row[2], row[3],gpu?.sprites?.slots.size,gpu?.ground?.slots.size]);
+      mem.push([
+        elapsed,
+        performance.memory?.usedJSHeapSize,
+        row[2],
+        row[3],
+        gpu?.sprites?.slots.size,
+        gpu?.ground?.slots.size,
+      ]);
       if (duration > 60000 && frames.length)
         await window.chunk(frames.splice(0));
       next += 10000;
@@ -194,8 +250,10 @@ export async function measure({
     gpuInfo(gpu.ground.gl);
     gpuInfo(gpu.sprites.gl);
   }
+  for (const pass of passes) pass.close();
   return {
     names,
+    sampledGpuMs: passes.map((p) => p.ms),
     gpuTimerAvailable:
       gl && !!gpu.sprites.gl.getExtension("EXT_disjoint_timer_query_webgl2"),
     frames,

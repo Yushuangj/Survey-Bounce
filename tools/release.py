@@ -30,10 +30,12 @@ elif mode == 'source':
     files = [Path(x.decode()) for x in subprocess.check_output(['git','ls-files','-z']).split(b'\0') if x]
     base = Path('.')
     name = 'Source'
-    files += [p for p in (out/'measure').rglob('*') if p.is_file()]
+    files += [p for p in (out/'measure').rglob('*') if p.is_file() and not p.name.startswith('paired-')]
+    files.append(out/'base/source.zip')
+    files += [out/n for n in ['final-e2e.log','verify.log','duel.log','rejoin.log','portable.log'] if (out/n).exists()]
     for pattern in ['*.jpg','*.png','*.json','*.html','*.txt','frozen041.zip']:
         files.extend(p for p in out.glob(pattern) if p.name not in {
-            'cloud.json','launcher.log','duel.log','browser.log','git-warnings.log','probe.log'})
+            'progress.html','cloud.json','launcher.log','duel.log','browser.log','git-warnings.log','probe.log'})
 else:
     raise ValueError('Use host or source')
 
