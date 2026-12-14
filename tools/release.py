@@ -10,9 +10,12 @@ host = out / 'host'
 prefix = 'Survey-Bounce-0.5-'
 mode = sys.argv[1]
 if mode == 'host':
+    subprocess.run(['node', 'tools/friend.cjs'],check=True)
+    with ZipFile(host/'Friend.zip','w',ZIP_DEFLATED) as friend:
+        friend.write(host/'Friend.html','Friend.html')
     files = [host / name for name in (
         'node.exe', 'cloudflared.exe', 'server.cjs', 'Survey-Bounce.html',
-        'lan.cmd', 'public.cmd', 'stop.cmd', 'start.cjs', '先读我.txt',
+        'Friend.zip', 'lan.cmd', 'public.cmd', 'backup.cmd', 'localhost.run.keys', 'copy-link.cmd', 'stop.cmd', 'start.cjs', '先读我.txt',
         'AUDIO-CREDITS.md', 'NODE-LICENSE.txt', 'CLOUDFLARED-LICENSE.txt', 'PHASER-LICENSE.md')]
     files += [p for p in (host / 'node_modules/ws').rglob('*') if p.is_file()]
     base = host
