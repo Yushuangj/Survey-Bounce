@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { Run } from "../core/Run";
 import { rocks } from "../world";
 import { Camera } from "../camera";
-import { createLayer } from "../TileBatch";
+import { WorldRenderer, switchBackend } from "../WorldRenderer";
 import { paint } from "../field";
 import { Interface, type View } from "../interface";
 import { AudioController } from "../systems/AudioController";
@@ -31,11 +31,7 @@ export class LevelScene extends Phaser.Scene {
   }
   create() {
     const canvas = this.game.canvas;
-    const batch =
-      import.meta.env.DEV &&
-      new URLSearchParams(location.search).get("render") === "gl"
-        ? createLayer(canvas)
-        : undefined;
+    const renderer = new WorldRenderer(canvas);
     this.frame = canvas.getContext("2d")!;
     this.audioFx.setMusic(this.music);
     this.audioFx.setAmbience(this.ambience);
@@ -52,7 +48,8 @@ export class LevelScene extends Phaser.Scene {
         this.mode === "title" ? this.time.now : undefined,
         this.deathTime,
         this.view,
-        batch,
+        renderer.ground,
+        renderer,
       );
       ctx.restore();
     });
@@ -130,6 +127,7 @@ export class LevelScene extends Phaser.Scene {
       );
     }
     this.events.once("shutdown", () => {
+      renderer.destroy();
       controller.abort();
       this.audioFx.destroy();
       delete window.__GAME_DEBUG__;
@@ -142,6 +140,7 @@ export class LevelScene extends Phaser.Scene {
       location.reload();
       return;
     }
+    if (action === "renderer" && this.titleOptions) return switchBackend();
     if (action === "settings") {
       this.titleOptions = true;
       this.mode = "pause";

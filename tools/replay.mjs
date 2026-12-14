@@ -10,7 +10,7 @@ const server = await createServer({
 try {
   const { guide } = await server.ssrLoadModule("/tests/pilot.ts");
   const versions = await Promise.all(
-    ["/output/05/base", ""].map(async (root) => {
+    ["/output/051/base/src05", ""].map(async (root) => {
       const { Run } = await server.ssrLoadModule(
         root + "/src/game/core/Run.ts",
       );
@@ -76,10 +76,10 @@ try {
         }
       }
     }
-    writeFileSync("output/05/tape-" + dt + ".json", JSON.stringify(tape));
+    writeFileSync("output/051/tape-" + dt + ".json", JSON.stringify(tape));
   }
   console.log(results);
-  writeFileSync("output/05/replay.json", JSON.stringify(results, null, 2));
+  writeFileSync("output/051/replay.json", JSON.stringify(results, null, 2));
   assert.equal(results.length, 3);
 } finally {
   await server.close();

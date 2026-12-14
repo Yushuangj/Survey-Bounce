@@ -10,6 +10,8 @@ export class TileBatch {
   constructor(
     readonly gl: WebGL2RenderingContext,
     edge: number,
+    private height = edge,
+    private capacity = 32,
   ) {
     const compile = (stage: number, code: string) => {
       const shader = gl.createShader(stage)!;
@@ -53,7 +55,7 @@ export class TileBatch {
     gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 20, 8);
     const target = gl.TEXTURE_2D_ARRAY;
     gl.bindTexture(target, gl.createTexture());
-    gl.texStorage3D(target, 1, gl.RGBA8, edge, edge, 32);
+    gl.texStorage3D(target, 1, gl.RGBA8, edge, height, capacity);
     gl.texParameteri(target, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(target, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(target, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
@@ -66,7 +68,7 @@ export class TileBatch {
       w = image.width;
     let z = this.slots.get(image);
     if (z === undefined) {
-      if (this.slots.size >= 32) {
+      if (this.slots.size >= this.capacity) {
         const old = [...this.slots.keys()].find((k) => !this.active.has(k))!;
         z = this.slots.get(old)!;
         this.slots.delete(old);
@@ -78,7 +80,7 @@ export class TileBatch {
         0,
         z,
         w,
-        w,
+        image.height,
         1,
         g.RGBA,
         g.UNSIGNED_BYTE,
@@ -91,8 +93,17 @@ export class TileBatch {
     for (const k of [0, 1, 2, 1, 3, 2]) {
       const u = k % 2,
         v = k >> 1;
-      this.vertices.push(x + w * u, y + w * v, u, v, z);
+      this.vertices.push(x + w * u, y + image.height * v, u, v, z);
     }
+  }
+  destroy() {
+    const g = this.gl;
+    this.slots.clear();
+    for (const s of g.getAttachedShaders(this.program) ?? []) g.deleteShader(s);
+    g.useProgram(null);
+    g.deleteProgram(this.program);
+    g.deleteBuffer(g.getParameter(g.ARRAY_BUFFER_BINDING));
+    g.deleteTexture(g.getParameter(g.TEXTURE_BINDING_2D_ARRAY));
   }
   flush() {
     const g = this.gl;
@@ -108,7 +119,7 @@ export class TileBatch {
     this.active.clear();
   }
 }
-export function createLayer(canvas: HTMLCanvasElement) {
+export function createLayer(canvas: HTMLCanvasElement, arena = false) {
   const layer = document.createElement("canvas");
   layer.width = canvas.width;
   layer.height = canvas.height;
@@ -118,7 +129,9 @@ export function createLayer(canvas: HTMLCanvasElement) {
   const gl = layer.getContext("webgl2", { alpha: false, antialias: false });
   if (!gl) return;
   try {
-    const batch = new TileBatch(gl, 388);
+    const batch = arena
+      ? new TileBatch(gl, 3200, 2000, 1)
+      : new TileBatch(gl, 388);
     canvas.before(layer);
     canvas.style.position = "relative";
     return batch;

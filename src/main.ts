@@ -1,5 +1,6 @@
 import { resolution } from "./game/camera";
 import "./styles.css";
+import { enabled } from "./game/WorldRenderer";
 import Phaser from "phaser";
 import { LevelScene } from "./game/scenes/LevelScene";
 
@@ -8,6 +9,7 @@ if (location.hash === "#arena") arenaClient();
 else
   new Phaser.Game({
     type: Phaser.CANVAS,
+    transparent: enabled(),
     parent: "canvas-host",
     width: Math.round(1280 * resolution),
     height: Math.round(720 * resolution),

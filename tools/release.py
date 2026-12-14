@@ -5,9 +5,9 @@ from hashlib import sha256
 import sys
 import subprocess
 
-out = Path('output/05')
+out = Path('output/051')
 host = out / 'host'
-prefix = 'Survey-Bounce-0.5-'
+prefix = 'Survey-Bounce-0.5.1-'
 mode = sys.argv[1]
 if mode == 'host':
     subprocess.run(['node', 'tools/friend.cjs'],check=True)
@@ -30,7 +30,8 @@ elif mode == 'source':
     files = [Path(x.decode()) for x in subprocess.check_output(['git','ls-files','-z']).split(b'\0') if x]
     base = Path('.')
     name = 'Source'
-    for pattern in ['*.jpg','*.png','*.json','*.html','*.txt','frozen041.zip','*.log']:
+    files += [p for p in (out/'measure').rglob('*') if p.is_file()]
+    for pattern in ['*.jpg','*.png','*.json','*.html','*.txt','frozen041.zip']:
         files.extend(p for p in out.glob(pattern) if p.name not in {
             'cloud.json','launcher.log','duel.log','browser.log','git-warnings.log','probe.log'})
 else:

@@ -2,11 +2,11 @@ import {build} from "vite"
 import {chromium} from "@playwright/test"
 import {resolve} from "node:path"
 import {writeFileSync} from "node:fs"
-const dir="output/05/"
+const dir="output/051/"
 const browser=await chromium.launch()
 try{
  const p=await browser.newPage({viewport:{width:1280,height:720}})
- for(const [name,path] of [["Frozen",dir+"base/src/game"],["Current","src/game"],["Tiles","src/game"]]){
+ for(const [name,path] of [["Frozen",dir+"base/src05/src/game"],["Current","src/game"],["Tiles","src/game"]]){
  const payload=await build({configFile:false,resolve:{alias:{"@game":resolve(path)}},build:{write:false,lib:{name,entry:name==="Tiles"?"src/game/TileBatch.ts":"benchmarks/visual.ts",formats:["iife"]}}})
  await p.addScriptTag({content:payload[0].output[0].code})
  }

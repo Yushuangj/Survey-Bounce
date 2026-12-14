@@ -1,4 +1,4 @@
-import { actor } from "./actors";
+import { actor, draw } from "./actors";
 import { whirlwind } from "./whirlwind";
 import { drawTerrain, drawForeground } from "./terrain";
 import { bearing, dist, step } from "./core/Encounter";
@@ -26,7 +26,13 @@ export function paint(
   death: number,
   v: Camera,
   batch?: import("./TileBatch").TileBatch,
+  renderer?: import("./WorldRenderer").WorldRenderer,
 ) {
+  const gpu = title === undefined && renderer?.sprites ? renderer : undefined;
+  if (gpu) {
+    c = gpu.begin(c);
+    batch = gpu.ground;
+  }
   const t = title ?? r.clock;
   c.save();
   c.lineJoin = c.lineCap = "round";
@@ -79,6 +85,7 @@ export function paint(
     const k = (1 - shock.age / 110) * (shock.type === "double" ? 2 : 5);
     c.translate(k * Math.sin(t * 0.19), k * Math.cos(t * 0.23));
   }
+  gpu?.camera(c);
   drawTerrain(c, v, t, r.p, batch);
   const on = (p: Vec2) =>
     Math.abs(p.x - v.x - 640) < 775 && Math.abs(p.y - v.y - 360) < 490;
@@ -167,81 +174,116 @@ export function paint(
       }
     }
   }
+  const base = c;
+  const local = (
+    x: number,
+    y: number,
+    size: number,
+    key: string,
+    draw: () => void,
+  ) => {
+    if (!gpu?.sprites) return draw();
+    gpu.stamp(x, y, size, key, (ctx) => {
+      c = ctx;
+      c.translate(-x, -y);
+      draw();
+      c = base;
+    });
+  };
   for (const e of r.effects) {
     if (!on(e)) continue;
-    c.save();
-    const f = e.age / 450;
-    c.globalAlpha = 1 - f;
-    switch (e.type) {
-      case "spin":
-        c.globalAlpha = 1;
-        whirlwind(c, e.x, e.y, e.age, !!e.boosted, false);
-        break;
-      case "trail":
-      case "return": {
-        const color = e.type === "return" ? ice : gold;
-        c.globalAlpha = 1 - e.age / 110;
-        if (e.boosted) {
-          ring(e, 12, gold, 5);
-          ring(e, 19, "#ffda80", 2);
+    const trail = e.type === "trail" || e.type === "return";
+    const size =
+      e.type === "spin" ||
+      e.type === "burst" ||
+      e.type === "break" ||
+      e.kind === "boss"
+        ? 480
+        : trail
+          ? 48
+          : 248;
+    const key =
+      e.type === "spin"
+        ? "back" + e.age + !!e.boosted
+        : trail
+          ? e.type + e.age + !!e.boosted
+          : "";
+    local(e.x, e.y, size, key, () => {
+      c.save();
+      const f = e.age / 450;
+      c.globalAlpha = 1 - f;
+      switch (e.type) {
+        case "spin":
+          c.globalAlpha = 1;
+          whirlwind(c, e.x, e.y, e.age, !!e.boosted, false);
+          break;
+        case "trail":
+        case "return": {
+          const color = e.type === "return" ? ice : gold;
+          c.globalAlpha = 1 - e.age / 110;
+          if (e.boosted) {
+            ring(e, 12, gold, 5);
+            ring(e, 19, "#ffda80", 2);
+          }
+          ring(e, 5, color, 7);
+          break;
         }
-        ring(e, 5, color, 7);
-        break;
-      }
-      case "echo":
-        c.globalAlpha = 0.36 * (1 - e.age / 155);
-        actor(c, "player", e.x, e.y, e.angle, "dash", t);
-        break;
-      case "death":
-        if (e.kind) actor(c, e.kind, e.x, e.y, e.angle, "death", e.age);
-        break;
-      case "slash":
-        c.strokeStyle = "#fff3aa";
-        c.lineWidth = 9 * (1 - f);
-        c.beginPath();
-        c.arc(e.x, e.y, 45 + f * 40, e.angle - 1.2, e.angle + 1.2);
-        c.stroke();
-        break;
-      case "burst":
-      case "break":
-        ring(
-          e,
-          22 + 180 * Math.sqrt(f),
-          e.type === "burst" ? gold : ice,
-          7 * (1 - f),
-          true,
-        );
-        ring(e, 22 + 148 * Math.sqrt(f), "#fffce6", 2);
-        break;
-      case "heal":
-        c.globalAlpha = 1 - e.age / 800;
-        for (let i = 0; i < 14; i++) {
-          const x = e.x + Math.sin(i * 2.5 + f) * 48,
-            y = e.y + 20 - ((i * 11 + e.age * 0.15) % 120);
-          line({ x: x - 3, y }, { x: x + 3, y }, "#88ffb6", 3);
-          line({ x, y: y - 3 }, { x, y: y + 3 }, "#88ffb6", 3);
-        }
-        break;
-      default:
-        for (let i = 0; i < 10; i++) {
-          const a = e.angle + i * 2.4,
-            d =
-              5 + Math.sqrt(f) * ((i % 3) + 1) * (e.type === "launch" ? 7 : 18);
-          const col =
-            e.type === "double" || e.type === "catch"
-              ? ice
-              : e.type === "hurt"
-                ? red
-                : gold;
-          line(
-            step(e, a, d * 0.74),
-            step(e, a, d),
-            i % 2 ? col : "#fff2c8",
-            2 + (i % 3),
+        case "echo":
+          c.globalAlpha = 0.36 * (1 - e.age / 155);
+          actor(c, "player", e.x, e.y, e.angle, "dash", t);
+          break;
+        case "death":
+          if (e.kind) actor(c, e.kind, e.x, e.y, e.angle, "death", e.age);
+          break;
+        case "slash":
+          c.strokeStyle = "#fff3aa";
+          c.lineWidth = 9 * (1 - f);
+          c.beginPath();
+          c.arc(e.x, e.y, 45 + f * 40, e.angle - 1.2, e.angle + 1.2);
+          c.stroke();
+          break;
+        case "burst":
+        case "break":
+          ring(
+            e,
+            22 + 180 * Math.sqrt(f),
+            e.type === "burst" ? gold : ice,
+            7 * (1 - f),
+            true,
           );
-        }
-    }
-    c.restore();
+          ring(e, 22 + 148 * Math.sqrt(f), "#fffce6", 2);
+          break;
+        case "heal":
+          c.globalAlpha = 1 - e.age / 800;
+          for (let i = 0; i < 14; i++) {
+            const x = e.x + Math.sin(i * 2.5 + f) * 48,
+              y = e.y + 20 - ((i * 11 + e.age * 0.15) % 120);
+            line({ x: x - 3, y }, { x: x + 3, y }, "#88ffb6", 3);
+            line({ x, y: y - 3 }, { x, y: y + 3 }, "#88ffb6", 3);
+          }
+          break;
+        default:
+          for (let i = 0; i < 10; i++) {
+            const a = e.angle + i * 2.4,
+              d =
+                5 +
+                Math.sqrt(f) * ((i % 3) + 1) * (e.type === "launch" ? 7 : 18);
+            const col =
+              e.type === "double" || e.type === "catch"
+                ? ice
+                : e.type === "hurt"
+                  ? red
+                  : gold;
+            line(
+              step(e, a, d * 0.74),
+              step(e, a, d),
+              i % 2 ? col : "#fff2c8",
+              2 + (i % 3),
+            );
+          }
+      }
+      c.restore();
+    });
   }
   for (const e of r.enemies) {
     if (!on(e)) continue;
@@ -258,27 +300,84 @@ export function paint(
                 : e.speed
                   ? "run"
                   : "idle";
+    if (gpu?.sprites) {
+      const period = action === "run" ? 55 * Math.PI * 2 : 1200;
+      const frame = Math.floor(
+        (e.age % period) / (action === "idle" ? 58 : 33),
+      );
+      const direction =
+        (((Math.round((e.angle * 12) / Math.PI) % 24) + 36) % 24) - 12;
+      const mirrored = Math.abs(direction) > 6;
+      const canonical = mirrored
+        ? Math.sign(direction) * 12 - direction
+        : direction;
+      const key =
+        b || e.flash ? "" : [e.kind, action, canonical, frame].join("/");
+      gpu.stamp(
+        e.x,
+        e.y,
+        b ? 320 : 112,
+        key,
+        (ctx) => {
+          if (key)
+            draw(
+              ctx,
+              e.kind,
+              0,
+              0,
+              (canonical * Math.PI) / 12,
+              action,
+              frame * (action === "idle" ? 58 : 33),
+            );
+          else drawEnemy(ctx);
+        },
+        key && mirrored ? -e.scale : e.scale,
+        1 / e.scale,
+      );
+      if (!b) {
+        const w = (42 * e.hp) / e.max,
+          color = e.kind === "practice" ? ice : "#ff8056";
+        gpu.stamp(e.x, e.y - 45, 56, color + w, (ctx) => {
+          ctx.beginPath();
+          ctx.moveTo(-21, 0);
+          ctx.lineTo(21, 0);
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = ink;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-21, 0);
+          ctx.lineTo(-21 + w, 0);
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = color;
+          ctx.stroke();
+        });
+      }
+      continue;
+    }
     c.save();
     c.translate(e.x, e.y);
     c.scale(e.scale, 1 / e.scale);
-    const heat = !b
-      ? 0
-      : b.state === "warn"
-        ? 1 - b.time / (e.hp <= e.max / 2 ? 670 : 950)
-        : b.state === "charge" || b.state === "quake"
-          ? 1
-          : 0.22 + 0.17 * Math.sin(t / (e.hp <= e.max / 2 ? 78 : 170));
-    if (e.flash && flash) {
-      lit.clearRect(0, 0, 240, 240);
-      actor(lit, e.kind, 120, 120, e.angle, action, e.age, heat);
-      lit.globalCompositeOperation = "source-atop";
-      lit.fillStyle = "#fffad6a8";
-      lit.fillRect(0, 0, 240, 240);
-      lit.globalCompositeOperation = "source-over";
-      c.globalAlpha = 0.82;
-      c.drawImage(flashCanvas, -120, -120);
-    } else actor(c, e.kind, 0, 0, e.angle, action, e.age, heat);
+    drawEnemy(c);
     c.restore();
+    function drawEnemy(c: CanvasRenderingContext2D) {
+      const heat = !b
+        ? 0
+        : b.state === "warn"
+          ? 1 - b.time / (e.hp <= e.max / 2 ? 670 : 950)
+          : b.state === "charge" || b.state === "quake"
+            ? 1
+            : 0.22 + 0.17 * Math.sin(t / (e.hp <= e.max / 2 ? 78 : 170));
+      if (e.flash && flash) {
+        lit.clearRect(0, 0, 240, 240);
+        actor(lit, e.kind, 120, 120, e.angle, action, e.age, heat);
+        lit.globalCompositeOperation = "source-atop";
+        lit.fillStyle = "#fffad6a8";
+        lit.fillRect(0, 0, 240, 240);
+        lit.globalCompositeOperation = "source-over";
+        c.globalAlpha = 0.82;
+        c.drawImage(flashCanvas, -120, -120);
+      } else actor(c, e.kind, 0, 0, e.angle, action, e.age, heat);
+    }
     if (!b) {
       line({ x: e.x - 21, y: e.y - 45 }, { x: e.x + 21, y: e.y - 45 }, ink, 8);
       line(
@@ -289,122 +388,148 @@ export function paint(
       );
     }
   }
-  c.save();
-  if (r.status === "play" && r.health.isInvulnerable(t) && flash && !r.hurtTime)
-    c.globalAlpha = 0.75 + 0.22 * Math.sin(t * 0.036);
-  if (r.skill.isUltimateActive) {
-    c.shadowColor = gold;
-    c.shadowBlur = 15;
-    ring(r.p, 38 + 3 * Math.sin(t * 0.018), gold, 3, true);
-    for (let i = 0; i < 8; i++)
-      ring(step(r.p, (i * tau) / 8 + t * 0.007, 45), 1, "#fff69c", 3);
-  }
-  const injured = r.hurtTime > 0;
-  const pose =
-    r.status === "defeat"
-      ? "death"
-      : r.spin
-        ? "spin"
-        : r.dash
-          ? "dash"
-          : injured
-            ? "hurt"
-            : r.windup
-              ? "draw"
-              : r.actionTime
-                ? r.action
-                : r.move.x || r.move.y
-                  ? "run"
-                  : "idle";
-  const progress =
-    pose === "hurt"
-      ? 1 - r.hurtTime / 250
-      : pose === "draw"
-        ? 1 - r.windup / 70
-        : pose === "throw"
-          ? 1 - r.actionTime / 230
-          : pose === "catch"
-            ? 1 - r.actionTime / 115
-            : 0;
-  const face = r.dash
-    ? r.dashAngle
-    : pose === "hurt"
-      ? r.recoilAngle + Math.PI
-      : pose === "throw"
-        ? r.throwAngle
-        : aim;
-  if (pose === "draw") {
-    // Wind the same silhouette behind the shoulder, then let the live disc take over.
-    const arc = face - Math.PI * (0.48 + progress * 0.33);
-    const grip = step(r.p, arc, 18 + 18 * Math.sin(progress * Math.PI));
-    c.save();
-    c.translate(grip.x, grip.y);
-    const scale = 0.55 + 0.45 * progress;
-    c.scale(scale, scale);
-    c.globalAlpha *= Math.sin(progress * Math.PI) * 0.85;
-    actor(
-      c,
-      "disc",
-      0,
-      0,
-      face + 1.6 * (1 - progress),
-      r.skill.isUltimateActive ? "drawBurst" : "draw",
-      t,
-    );
-    c.restore();
-  }
-  if (pose === "throw" && progress < 0.6) {
-    c.save();
-    c.translate(r.p.x, r.p.y);
-    c.rotate(face);
-    c.globalAlpha *= 1 - progress / 0.6;
-    const end = -0.4 + progress * 3;
-    for (const radius of [40, 48, 51]) {
-      c.beginPath();
-      c.arc(0, 0, radius, end - 1.8, end);
-      c.strokeStyle = radius === 48 ? "#fffcea" : "#80f7ff";
-      c.lineWidth = radius === 48 ? 4 : 1.5;
-      c.stroke();
-    }
-    c.restore();
-  }
-  if (pose === "hurt" && flash && r.hurtTime > 200) {
-    lit.clearRect(0, 0, 240, 240);
-    actor(lit, "player", 120, 120, face, pose, t, progress);
-    lit.globalCompositeOperation = "source-atop";
-    lit.fillStyle = "#fff7eacc";
-    lit.fillRect(0, 0, 240, 240);
-    lit.globalCompositeOperation = "source-over";
-    c.drawImage(flashCanvas, r.p.x - 120, r.p.y - 120);
-  } else
-    actor(
-      c,
-      "player",
-      r.p.x,
-      r.p.y,
-      face,
-      pose,
-      r.status === "defeat" ? death : t,
-      progress,
-    );
-  c.restore();
+  local(
+    r.p.x,
+    r.p.y,
+    r.skill.isUltimateActive ||
+      r.windup ||
+      r.hurtTime ||
+      r.actionTime ||
+      r.status === "defeat" ||
+      r.spin
+      ? 248
+      : 112,
+    "",
+    () => {
+      c.save();
+      if (
+        r.status === "play" &&
+        r.health.isInvulnerable(t) &&
+        flash &&
+        !r.hurtTime
+      )
+        c.globalAlpha = 0.75 + 0.22 * Math.sin(t * 0.036);
+      if (r.skill.isUltimateActive) {
+        c.shadowColor = gold;
+        c.shadowBlur = 15;
+        ring(r.p, 38 + 3 * Math.sin(t * 0.018), gold, 3, true);
+        for (let i = 0; i < 8; i++)
+          ring(step(r.p, (i * tau) / 8 + t * 0.007, 45), 1, "#fff69c", 3);
+      }
+      const injured = r.hurtTime > 0;
+      const pose =
+        r.status === "defeat"
+          ? "death"
+          : r.spin
+            ? "spin"
+            : r.dash
+              ? "dash"
+              : injured
+                ? "hurt"
+                : r.windup
+                  ? "draw"
+                  : r.actionTime
+                    ? r.action
+                    : r.move.x || r.move.y
+                      ? "run"
+                      : "idle";
+      const progress =
+        pose === "hurt"
+          ? 1 - r.hurtTime / 250
+          : pose === "draw"
+            ? 1 - r.windup / 70
+            : pose === "throw"
+              ? 1 - r.actionTime / 230
+              : pose === "catch"
+                ? 1 - r.actionTime / 115
+                : 0;
+      const face = r.dash
+        ? r.dashAngle
+        : pose === "hurt"
+          ? r.recoilAngle + Math.PI
+          : pose === "throw"
+            ? r.throwAngle
+            : aim;
+      if (pose === "draw") {
+        // Wind the same silhouette behind the shoulder, then let the live disc take over.
+        const arc = face - Math.PI * (0.48 + progress * 0.33);
+        const grip = step(r.p, arc, 18 + 18 * Math.sin(progress * Math.PI));
+        c.save();
+        c.translate(grip.x, grip.y);
+        const scale = 0.55 + 0.45 * progress;
+        c.scale(scale, scale);
+        c.globalAlpha *= Math.sin(progress * Math.PI) * 0.85;
+        actor(
+          c,
+          "disc",
+          0,
+          0,
+          face + 1.6 * (1 - progress),
+          r.skill.isUltimateActive ? "drawBurst" : "draw",
+          t,
+        );
+        c.restore();
+      }
+      if (pose === "throw" && progress < 0.6) {
+        c.save();
+        c.translate(r.p.x, r.p.y);
+        c.rotate(face);
+        c.globalAlpha *= 1 - progress / 0.6;
+        const end = -0.4 + progress * 3;
+        for (const radius of [40, 48, 51]) {
+          c.beginPath();
+          c.arc(0, 0, radius, end - 1.8, end);
+          c.strokeStyle = radius === 48 ? "#fffcea" : "#80f7ff";
+          c.lineWidth = radius === 48 ? 4 : 1.5;
+          c.stroke();
+        }
+        c.restore();
+      }
+      if (pose === "hurt" && flash && r.hurtTime > 200) {
+        lit.clearRect(0, 0, 240, 240);
+        actor(lit, "player", 120, 120, face, pose, t, progress);
+        lit.globalCompositeOperation = "source-atop";
+        lit.fillStyle = "#fff7eacc";
+        lit.fillRect(0, 0, 240, 240);
+        lit.globalCompositeOperation = "source-over";
+        c.drawImage(flashCanvas, r.p.x - 120, r.p.y - 120);
+      } else
+        actor(
+          c,
+          "player",
+          r.p.x,
+          r.p.y,
+          face,
+          pose,
+          r.status === "defeat" ? death : t,
+          progress,
+        );
+      c.restore();
+    },
+  );
   for (const e of r.effects)
-    if (e.type === "spin") whirlwind(c, e.x, e.y, e.age, !!e.boosted, true);
+    if (e.type === "spin")
+      local(e.x, e.y, 480, "wind" + e.age + !!e.boosted, () =>
+        whirlwind(c, e.x, e.y, e.age, !!e.boosted, true),
+      );
   if (r.disc.isMoving) {
     const d = r.disc.position;
-    c.save();
-    c.globalAlpha = Math.min(1, 0.25 + dist(d, r.p) / 78);
-    actor(
-      c,
-      "disc",
-      d.x,
-      d.y,
-      r.throwAngle,
-      r.skill.isUltimateActive ? "burst" : "spin",
-      t,
-    );
-    c.restore();
+    local(d.x, d.y, 160, "", () => {
+      c.save();
+      c.globalAlpha = Math.min(1, 0.25 + dist(d, r.p) / 78);
+      actor(
+        c,
+        "disc",
+        d.x,
+        d.y,
+        r.throwAngle,
+        r.skill.isUltimateActive ? "burst" : "spin",
+        t,
+      );
+      c.restore();
+    });
   }
+  if (gpu) c = gpu.overlay(c);
   drawForeground(c, v, t, r.p);
   for (const s of r.shots) {
     line(step(s, s.angle, -36), s, red, 9);

@@ -2,11 +2,11 @@ import { chromium } from "@playwright/test"
 import { pathToFileURL } from "node:url"
 import { writeFileSync } from "node:fs"
 import assert from "node:assert/strict"
-const root="output/05/"
+const root="output/051/"
 const b=await chromium.launch()
 const results=[]
 try{
- for(const width of [1280,1920])for(let i=0;i<3;i++)for(const name of i===1?["Survey-Bounce","baseline041"]:["baseline041","Survey-Bounce"]){
+ for(const width of [1280,1920])for(let i=0;i<3;i++)for(const name of i===1?["Survey-Bounce","base/Survey-Bounce"]:["base/Survey-Bounce","Survey-Bounce"]){
  const p=await b.newPage({viewport:{width,height:width*9/16},offline:true})
  const errors=[]
  p.on("pageerror",e=>errors.push(e.message))

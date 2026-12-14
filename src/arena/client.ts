@@ -1,3 +1,5 @@
+import { resolution } from "../game/camera";
+import { enabled, switchBackend } from "../game/WorldRenderer";
 import { Field } from "./render";
 import {
   AudioController,
@@ -14,7 +16,21 @@ export function arenaClient() {
   shell.style.background = 'center/cover url("' + art + '")';
   const canvas = shell.querySelector("canvas")!,
     ui = shell.querySelector<HTMLElement>("#lobby")!;
+  if (enabled()) {
+    canvas.width = Math.round(1280 * resolution);
+    canvas.height = Math.round(720 * resolution);
+    canvas
+      .getContext("2d")!
+      .setTransform(canvas.width / 1280, 0, 0, canvas.height / 720, 0, 0);
+  }
   const field = new Field(canvas.getContext("2d")!);
+  window.addEventListener(
+    "pagehide",
+    (e) => {
+      if (!e.persisted) field.renderer.destroy();
+    },
+    { once: true },
+  );
   let ws: WebSocket | undefined,
     code = "",
     token = "",
@@ -47,7 +63,8 @@ export function arenaClient() {
         "<p><strong>" +
         error +
         "</strong></p>" +
-        back,
+        back +
+        `<button id="renderer">渲染 · ${field.renderer.sprites ? "WebGL 2" : "Canvas"} ⇄</button>`,
     );
   }
   function send(data: unknown) {
@@ -214,6 +231,7 @@ export function arenaClient() {
   }
   ui.onclick = (e) => {
     const key = (e.target as HTMLElement).id;
+    if (key === "renderer") return switchBackend();
     if (key === "back") {
       exit = true;
       if (location.protocol !== "file:")

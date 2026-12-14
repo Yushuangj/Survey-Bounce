@@ -1,3 +1,4 @@
+import { WorldRenderer, enabled } from "../game/WorldRenderer";
 import { actor } from "../game/actors";
 import { whirlwind } from "../game/whirlwind";
 import { tree, stone, crystal, tuft, lantern } from "../game/terrain";
@@ -209,7 +210,13 @@ export interface Renderer {
 export class Field implements Renderer {
   bg = landscape();
   cam = { x: 0, y: 0 };
-  constructor(private c: C) {}
+  readonly renderer: WorldRenderer;
+  constructor(
+    private c: C,
+    gl = enabled(),
+  ) {
+    this.renderer = new WorldRenderer(c.canvas, gl, true);
+  }
   draw(
     s: WorldSnapshot,
     id: number,
@@ -218,15 +225,36 @@ export class Field implements Renderer {
     fx: (GameEvent & { at: number })[],
     note: string,
   ) {
-    const c = this.c,
-      p = s.players[id]!,
+    let c = this.renderer.begin(this.c);
+    const p = s.players[id]!,
       v = this.cam;
     v.x = Math.max(0, Math.min(1920, p.x - 640));
     v.y = Math.max(0, Math.min(1280, p.y - 360));
     c.save();
     c.translate(-v.x, -v.y);
     c.lineJoin = c.lineCap = "round";
-    c.drawImage(this.bg, 0, 0);
+    const gpu = this.renderer;
+    gpu.camera(c);
+    if (gpu.ground) {
+      gpu.ground.add(this.bg, -v.x, -v.y);
+      gpu.ground.flush();
+    } else c.drawImage(this.bg, 0, 0);
+    const base = c;
+    function local(
+      x: number,
+      y: number,
+      size: number,
+      key: string,
+      draw: () => void,
+    ) {
+      if (!gpu.sprites) return draw();
+      gpu.stamp(x, y, size, key, (ctx) => {
+        c = ctx;
+        c.translate(-x, -y);
+        draw();
+        c = base;
+      });
+    }
     for (let i = 0; i < 50; i++)
       dot(
         c,
@@ -249,89 +277,157 @@ export class Field implements Renderer {
       );
     }
     for (const e of s.mobs) {
-      if (e.pose === "windup" && e.pulse) ring(c, e, 215, "#ff735a", 10);
+      if (e.pose === "windup" && e.pulse)
+        local(e.x, e.y, 456, "pulse", () => ring(c, e, 215, "#ff735a", 10));
       else if (e.pose === "windup") {
-        ring(c, e, e.kind === "boss" ? 130 : 54, "#ff543d", 5);
-        c.save();
-        c.translate(e.x, e.y);
-        c.rotate(e.angle);
-        c.fillStyle = "#fa372d70";
-        c.fillRect(0, -14, 400, 28);
-        c.restore();
+        local(e.x, e.y, e.kind === "boss" ? 280 : 120, "warning" + e.kind, () =>
+          ring(c, e, e.kind === "boss" ? 130 : 54, "#ff543d", 5),
+        );
+        local(
+          e.x + 200 * Math.cos(e.angle),
+          e.y + 200 * Math.sin(e.angle),
+          424,
+          "",
+          () => {
+            c.save();
+            c.translate(e.x, e.y);
+            c.rotate(e.angle);
+            c.fillStyle = "#fa372d70";
+            c.fillRect(0, -14, 400, 28);
+            c.restore();
+          },
+        );
       }
       if (e.state === "quake")
-        ring(c, e, (450 - e.remaining!) * 0.56, "#ff9760", 16);
-      actor(c, e.kind, e.x, e.y, e.angle, e.pose, time, 0.75);
-      text(c, e.x, e.y - (e.kind === "boss" ? 100 : 47), e.hp + " / " + e.max);
+        local(e.x, e.y, 504, "", () =>
+          ring(c, e, (450 - e.remaining!) * 0.56, "#ff9760", 16),
+        );
+      local(
+        e.x,
+        e.y,
+        e.kind === "boss" ? 320 : 120,
+        e.kind === "boss" || e.pose === "hurt"
+          ? ""
+          : [
+              e.id,
+              e.kind,
+              e.hp,
+              e.max,
+              e.pose,
+              Math.round((e.angle * 12) / Math.PI),
+              Math.floor(
+                (time % (e.pose === "run" ? 110 * Math.PI : 1200)) /
+                  (e.pose === "idle" ? 58 : 33),
+              ),
+            ].join("/"),
+        () => {
+          actor(c, e.kind, e.x, e.y, e.angle, e.pose, time, 0.75);
+          text(
+            c,
+            e.x,
+            e.y - (e.kind === "boss" ? 100 : 47),
+            e.hp + " / " + e.max,
+          );
+        },
+      );
     }
     for (const a of s.shots) {
-      dot(c, a, 10, "#da4b32");
-      dot(c, a, 6, gold);
+      local(a.x, a.y, 26, "shot", () => {
+        dot(c, a, 10, "#da4b32");
+        dot(c, a, 6, gold);
+      });
     }
     for (const o of s.players) {
       const col = team[o.id]!;
       if (o.respawn) continue;
-      if (o.ult) ring(c, o, 42 + Math.sin(time / 70) * 4, gold, 4);
-      if (o.pose === "spin") whirlwind(c, o.x, o.y, time % 180, !!o.ult, false);
-      ring(c, o, 32, col, 3);
-      c.save();
-      if (o.guard) c.globalAlpha = 0.7 + 0.22 * Math.sin(time / 40);
-      actor(c, "player", o.x, o.y, o.angle, o.pose, time, o.progress);
-      c.restore();
-      text(
-        c,
-        o.x,
-        o.y - 54,
-        (id === o.id ? "我方  " : "敌方  ") + o.hp + "/" + o.max,
-        col,
-      );
-      c.fillStyle = ink;
-      c.fillRect(o.x - 42, o.y - 49, 84, 7);
-      c.fillStyle = col;
-      c.fillRect(o.x - 40, o.y - 48, (80 * o.hp) / o.max, 5);
+      local(o.x, o.y, o.pose === "spin" ? 480 : 200, "", () => {
+        if (o.ult) ring(c, o, 42 + Math.sin(time / 70) * 4, gold, 4);
+        if (o.pose === "spin")
+          whirlwind(c, o.x, o.y, time % 180, !!o.ult, false);
+        ring(c, o, 32, col, 3);
+        c.save();
+        if (o.guard) c.globalAlpha = 0.7 + 0.22 * Math.sin(time / 40);
+        actor(c, "player", o.x, o.y, o.angle, o.pose, time, o.progress);
+        c.restore();
+        text(
+          c,
+          o.x,
+          o.y - 54,
+          (id === o.id ? "我方  " : "敌方  ") + o.hp + "/" + o.max,
+          col,
+        );
+        c.fillStyle = ink;
+        c.fillRect(o.x - 42, o.y - 49, 84, 7);
+        c.fillStyle = col;
+        c.fillRect(o.x - 40, o.y - 48, (80 * o.hp) / o.max, 5);
+      });
       if (o.disc) {
         const d = o.disc;
-        const flight =
-          Math.atan2(d.y - o.y, d.x - o.x) +
-          (d.phase === "returning" ? Math.PI : 0);
-        for (let i = 1; i < 9; i++)
-          dot(
-            c,
-            {
-              x: d.x - i * 6 * Math.cos(flight),
-              y: d.y - i * 6 * Math.sin(flight),
-            },
-            12 - i,
-            col + "64",
+        const landingSpot = landing(d);
+        local(d.x, d.y, 112, "", () => {
+          const flight =
+            Math.atan2(d.y - o.y, d.x - o.x) +
+            (d.phase === "returning" ? Math.PI : 0);
+          for (let i = 1; i < 9; i++)
+            dot(
+              c,
+              {
+                x: d.x - i * 6 * Math.cos(flight),
+                y: d.y - i * 6 * Math.sin(flight),
+              },
+              12 - i,
+              col + "64",
+            );
+          ring(c, d, 41, col);
+        });
+        if (id === o.id && !o.f)
+          local(landingSpot.x, landingSpot.y, 100, "landing", () =>
+            ring(c, landingSpot, 46, "#fffbe0", 2),
           );
-        ring(c, d, 41, col);
-        if (id === o.id && !o.f) ring(c, landing(d), 46, "#fffbe0", 2);
-        actor(c, "disc", d.x, d.y, 0, o.ult ? "burst" : "spin", time);
+        local(d.x, d.y, 160, "", () => {
+          actor(c, "disc", d.x, d.y, 0, o.ult ? "burst" : "spin", time);
+        });
       }
     }
     for (const f of fx) {
       const age = time - f.at;
-      if (f.kind === "playerDamage" && age < 150) {
-        for (let j = 0; j < 8; j++)
-          dot(
-            c,
-            {
-              x: f.x + Math.cos(j * 0.785) * (22 + age * 0.33),
-              y: f.y + Math.sin(j * 0.785) * (22 + age * 0.33),
-            },
-            4,
-            "#fff3b0",
-          );
-      }
-      if (f.kind === "throw" && age < 120)
-        ring(c, f, 20 + age * 0.24, team[f.owner]! + "88", 2);
+      local(
+        f.x,
+        f.y,
+        f.kind === "spin" ? 480 : f.kind === "ultimateStart" ? 320 : 248,
+        "",
+        () => {
+          if (f.kind === "playerDamage" && age < 150) {
+            for (let j = 0; j < 8; j++)
+              dot(
+                c,
+                {
+                  x: f.x + Math.cos(j * 0.785) * (22 + age * 0.33),
+                  y: f.y + Math.sin(j * 0.785) * (22 + age * 0.33),
+                },
+                4,
+                "#fff3b0",
+              );
+          }
+          if (f.kind === "throw" && age < 120)
+            ring(c, f, 20 + age * 0.24, team[f.owner]! + "88", 2);
 
-      if (f.kind === "spin")
-        whirlwind(c, f.x, f.y, age, !!s.players[f.owner]?.ult, true);
-      if (f.kind === "ultimateStart") ring(c, f, 20 + age * 0.25, gold, 4);
-      if (f.damage)
-        text(c, f.x, f.y - 30 - age * 0.13, "−" + f.damage.amount, gold, 24);
+          if (f.kind === "spin")
+            whirlwind(c, f.x, f.y, age, !!s.players[f.owner]?.ult, true);
+          if (f.kind === "ultimateStart") ring(c, f, 20 + age * 0.25, gold, 4);
+          if (f.damage)
+            text(
+              c,
+              f.x,
+              f.y - 30 - age * 0.13,
+              "−" + f.damage.amount,
+              gold,
+              24,
+            );
+        },
+      );
     }
+    c = gpu.overlay(c);
     c.restore();
     ring(c, aim, 10, ink, 5);
     ring(c, aim, 10, "#fff", 2);

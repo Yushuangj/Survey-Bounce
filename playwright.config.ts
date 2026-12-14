@@ -7,6 +7,7 @@ export default defineConfig({
   timeout: 30_000,
   reporter: "list",
   use: {
+    channel: "chromium",
     baseURL: "http://127.0.0.1:4173",
     viewport: { width: 1280, height: 720 },
     trace: "retain-on-failure",

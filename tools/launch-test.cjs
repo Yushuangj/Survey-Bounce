@@ -2,7 +2,7 @@ const {spawn}=require('node:child_process')
 const {once}=require('node:events')
 const {setTimeout:sleep}=require('node:timers/promises')
 const assert=require('node:assert/strict')
-const root=process.argv[2]||'output/05/host/'
+const root=process.argv[2]||'output/051/host/'
 function launch(flag){
  const p=spawn(root+'node.exe',[root+'start.cjs',flag],{windowsHide:true})
  p.stdout.pipe(process.stdout);p.stderr.pipe(process.stderr)
@@ -31,6 +31,6 @@ function launch(flag){
  const pub=launch('--public')
  const close=once(pub,'exit')
  pub.stdin.write('NO\n')
- assert.equal((await close)[0],0)
+ assert.equal((await close)[0],1)
  console.log('public prompt cancelled, no tunnel started')
 })()

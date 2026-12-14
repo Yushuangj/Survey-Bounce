@@ -67,7 +67,7 @@ export function actor(
   }
   c.drawImage(sheet, x - side / 2, y - side / 2, side, side);
 }
-function draw(
+export function draw(
   c: CanvasRenderingContext2D,
   kind: Kind,
   x: number,

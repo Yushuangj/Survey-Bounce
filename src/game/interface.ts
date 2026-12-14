@@ -87,6 +87,7 @@ function modal(s: View) {
         <div><span>音乐</span><button data-action="music-" aria-label="降低音乐">−</button><b id="music"></b><button data-action="music+" aria-label="提高音乐">+</button></div>
         <div><span>环境声</span><button data-action="ambience-" aria-label="降低环境声">−</button><b id="ambience"></b><button data-action="ambience+" aria-label="提高环境声">+</button></div>
         <div><span>画面震动</span><button id="shake" aria-label="画面震动" data-action="shake"></button></div>
+        ${s.settings?`<div><span>渲染模式 · 切换后重载</span><button data-action="renderer">${document.querySelector('canvas[data-backend]')?.getAttribute('data-backend')==="webgl2"?"WebGL 2":"Canvas"}</button></div>`:""}
         <div><span>闪光效果</span><button id="flash" aria-label="闪光效果" data-action="flash"></button></div>
       </div>`
           : `<dl>${stats

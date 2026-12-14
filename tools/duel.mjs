@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
-const dir = "output/05/",
+const dir = "output/051/",
   host = dir + "host/";
 const server = spawn(
   process.platform === "win32" ? host + "node.exe" : process.execPath,
@@ -17,7 +17,7 @@ await Promise.race([
     throw Error("server failed");
   }),
 ]);
-const b = await chromium.launch();
+const b = await chromium.launch({ channel: "chromium" });
 try {
   const pages = await Promise.all([b.newPage(), b.newPage()]);
   const [a, z] = pages;
@@ -41,8 +41,13 @@ try {
         }
       };
     });
-    await p.goto("http://127.0.0.1:8799/#arena");
+    await p.goto("http://127.0.0.1:8799/?render=gl#arena");
   }
+  for (const p of pages)
+    assert.equal(
+      await p.locator("canvas[data-backend]").getAttribute("data-backend"),
+      "webgl2",
+    );
   await a.click("#create");
   const code =
     (await a.innerText("h2")).match(/\d{6}/)?.[0] ??
@@ -75,10 +80,21 @@ try {
     () => window.snap?.time > 5000 && window.sock.readyState === 1,
   );
   assert.equal(await z.locator("#back").count(), 0);
+  await z
+    .locator("canvas")
+    .nth(2)
+    .evaluate((el) =>
+      el.getContext("webgl2").getExtension("WEBGL_lose_context").loseContext(),
+    );
+  await z.waitForSelector("canvas[data-backend=canvas]");
+  assert.equal(await z.evaluate(() => window.sock.readyState), 1);
+  console.log("arena fallback preserved socket");
   await z.reload();
-  await z.waitForFunction(()=>window.snap?.time>5000 && window.sock.readyState===1)
-  await z.keyboard.press("Escape")
-  await z.click("#close")
+  await z.waitForFunction(
+    () => window.snap?.time > 5000 && window.sock.readyState === 1,
+  );
+  await z.keyboard.press("Escape");
+  await z.click("#close");
   console.log("reconnected", await a.evaluate(() => window.snap.time));
   if (process.argv.includes("--full")) {
     let last = -1;

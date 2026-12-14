@@ -21,7 +21,7 @@ test("surveys five areas using only keyboard and mouse", async ({ page }) => {
     await page.clock.install({ time: at });
     await page.clock.pauseAt(new Date(+at + 1000));
   }
-  await page.goto("/");
+  await page.goto(process.env.GL_RUN ? "/?render=gl" : "/");
   if (fast)
     for (let tries = 0; tries < 40; tries++) {
       await page.clock.runFor(96);
@@ -63,7 +63,7 @@ test("surveys five areas using only keyboard and mouse", async ({ page }) => {
     }
     if (!seen.has(s.stage) && s.fighting && !s.transition) {
       seen.add(s.stage);
-      await page.screenshot({ path: "output/05/area-" + s.stage + ".png" });
+      await page.screenshot({ path: "output/051/"+(process.env.GL_RUN?"gl-":"")+"area-" + s.stage + ".png" });
     }
     const a = guide(s);
     await setKeys(a.keys);

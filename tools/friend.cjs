@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const dir='output/05/host/';
+const dir='output/051/host/';
 const html = fs.readFileSync(dir+'Survey-Bounce.html','utf8')
 .replace('location.protocol===`file:`?`<p>联机请使用','false?`<p>联机请使用')
 .replace('<button id="create">创建房间</button>','<small>先输入房间码，再粘贴房主最新的 HTTPS 网址</small>')

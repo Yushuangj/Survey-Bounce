@@ -1,7 +1,7 @@
 const { chromium } = require("@playwright/test");
 const { pathToFileURL } = require("node:url");
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch({ channel: "chromium" });
   try {
     for (const width of [1280, 1920]) {
       const p = await b.newPage({
@@ -13,17 +13,41 @@ const { pathToFileURL } = require("node:url");
       p.on("request", (r) => {
         if (r.url().startsWith("http")) errors.push(r.url());
       });
-      await p.goto(pathToFileURL("output/05/Survey-Bounce.html").href);
+      await p.goto(
+        pathToFileURL("output/051/Survey-Bounce.html").href + "?render=gl",
+      );
       await p.waitForTimeout(500);
-      await p.screenshot({ path: "output/05/title-" + width + ".png" });
+      await p.screenshot({ path: "output/051/title-" + width + ".png" });
       await p.locator("[data-action=start]").click({ timeout: 2500 });
       await p.waitForTimeout(400);
+      const top = await p
+        .locator("canvas[data-backend]")
+        .evaluate((el) => [
+          el.dataset.backend,
+          el.getContext("2d").getContextAttributes().alpha,
+        ]);
+      if (top[0] !== "webgl2" || !top[1])
+        throw Error("Missing GL or opaque foreground");
+      const pixels = await p.screenshot({
+        path: "output/051/scene-" + width + ".png",
+      });
+      const covered = await p.evaluate(async (bytes) => {
+        const img = await createImageBitmap(
+          new Blob([Uint8Array.from(atob(bytes), (s) => s.charCodeAt(0))]),
+        );
+        const c = document.createElement("canvas").getContext("2d");
+        c.drawImage(img, 0, 0, 160, 90);
+        return c
+          .getImageData(0, 0, 160, 90)
+          .data.filter((v, i) => i % 4 === 1 && v > 55).length;
+      }, pixels.toString("base64"));
+      if (covered < 8000) throw Error("Missing ground on composited screen");
       const click = () => p.mouse.click(width * 0.78, (width * 9) / 32);
       await click();
       await p.waitForTimeout(235);
       await p.keyboard.press("f");
       await p.waitForTimeout(120);
-      await p.screenshot({ path: "output/05/wind-" + width + ".png" });
+      await p.screenshot({ path: "output/051/wind-" + width + ".png" });
       await p.keyboard.press("Escape");
       for (const k of ["flash", "shake", "volume-", "music-", "ambience-"])
         await p.locator('[data-action="' + k + '"]').click({ timeout: 2500 });
@@ -68,7 +92,7 @@ const { pathToFileURL } = require("node:url");
             frames: f.length,
             p95: ms[Math.floor(ms.length * 0.95)],
             over34: ms.filter((v) => v > 34).length,
-            resolution: document.querySelector("canvas").width,
+            resolution: document.querySelector("canvas[data-backend]").width,
             mode: document.querySelector("#game-status").textContent,
           };
         }),
