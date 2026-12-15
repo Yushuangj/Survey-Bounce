@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
-test("damages an enemy once per spin and grants energy", async ({ page }) => {
+async function startPaused(page: Page) {
   // Freeze between arranging the in-range disc and pressing F. A delayed
   // browser input can otherwise let the disc travel past the target.
   const start = new Date("2026-01-01T00:00:00Z");
@@ -9,6 +9,10 @@ test("damages an enemy once per spin and grants energy", async ({ page }) => {
   await page.goto("/?test=1");
   await page.clock.runFor(320);
   await expect(page.locator("#game-status")).toContainText("playing");
+}
+
+test("damages an enemy once per spin and grants energy", async ({ page }) => {
+  await startPaused(page);
   await page.evaluate(() => window.__GAME_DEBUG__!.startScenario("spin-hit"));
   const before = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
   await page.keyboard.press("KeyF");
@@ -20,10 +24,10 @@ test("damages an enemy once per spin and grants energy", async ({ page }) => {
 });
 
 test("boomerang damages a target and grants one energy", async ({ page }) => {
-  await page.goto("/?test=1");
+  await startPaused(page);
   await page.evaluate(() => window.__GAME_DEBUG__!.startScenario("throw-hit"));
-  await page.locator("canvas").click({ position: { x: 900, y: 360 } });
-  await page.waitForTimeout(420);
+  await page.mouse.click(900, 360);
+  await page.clock.runFor(420);
   const after = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
   expect(after.enemyHp).toBe(2);
   expect(after.energy).toBe(1);
@@ -32,25 +36,19 @@ test("boomerang damages a target and grants one energy", async ({ page }) => {
 test("F teleports to the boomerang and spins for 0.2 seconds", async ({
   page,
 }) => {
-  await page.goto("/?test=1");
+  await startPaused(page);
   await page.evaluate(() => window.__GAME_DEBUG__!.startScenario("spin-hit"));
   const before = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
   expect(before.boomerangY).toBeLessThan(before.playerY - 20);
 
   await page.keyboard.press("KeyF");
-  await expect
-    .poll(
-      async () =>
-        (await page.evaluate(() => window.__GAME_DEBUG__!.snapshot()))
-          .spinRemainingMs,
-    )
-    .toBeGreaterThan(0);
-
+  await page.clock.runFor(64);
   const during = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
+  expect(during.spinRemainingMs).toBeGreaterThan(0);
   expect(during.playerY).toBeLessThan(before.playerY - 20);
   expect(during.spinRemainingMs).toBeLessThanOrEqual(200);
 
-  await page.waitForTimeout(250);
+  await page.clock.runFor(250);
   const after = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
   expect(after.spinRemainingMs).toBe(0);
 });
