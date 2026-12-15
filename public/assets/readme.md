@@ -2,9 +2,9 @@
 
 ## Production method
 
-All current raster art is project-original and generated deterministically by
+The legacy atlas in this directory is project-original and generated deterministically by
 [`tools/build_asset_atlas.py`](../../tools/build_asset_atlas.py) with Python and Pillow.
-No external images, third-party sprite packs, model outputs or traced artwork are included.
+In this atlas, no external images, third-party sprite packs, model outputs or traced artwork are included.
 
 | Field | Value |
 |---|---|

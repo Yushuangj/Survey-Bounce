@@ -4,9 +4,9 @@ Solo and PvPvE share a procedural character rig and the same release-time range 
 
 ## 试玩
 
-打开 [离线直启版](../output/052/Survey-Bounce-WebGL.html)。按住 D 朝右投出，等飞刃离手，立即松开 D 或按 W。试试在去程后段按 F，再对比站定、横移和后退投掷。鼠标保持朝右，分别按 D、W、A 加 Shift，观察前倾、侧身和滑退。Esc 可调光照、粒子、残影、扭曲、泛光、环境与人声音量。人声设为 0 可单独静音，音效总音量也影响人声。
+打开 构建生成的 output/052/Survey-Bounce-WebGL.html。按住 D 朝右投出，等飞刃离手，立即松开 D 或按 W。试试在去程后段按 F，再对比站定、横移和后退投掷。鼠标保持朝右，分别按 D、W、A 加 Shift，观察前倾、侧身和滑退。Esc 可调光照、粒子、残影、扭曲、泛光、环境与人声音量。人声设为 0 可单独静音，音效总音量也影响人声。
 
-[带声音实机录像](../output/052/Gale.webm) · [旋风斩](../output/052/wind-1280.png) · [竞技](../output/052/arena.jpg) · [设置](../output/052/options.jpg)
+本地录像 output/052/Gale.webm · [旋风斩](media/wind-1280.png) · [竞技](media/arena.jpg) · 设置截图保留在本地
 
 ## 实现范围
 
@@ -26,11 +26,11 @@ Solo and PvPvE share a procedural character rig and the same release-time range 
 
 有窗口 Chromium，ANGLE Direct3D 11，RTX 5060 Laptop。0.5.1 与 0.5.2 均强制 WebGL 2，五区、竞技和双旋风，1280×720 与 1920×1080，每个组合预热 0.5 秒后采 2 秒，单次。共 28 组。当前版本 14 组平均帧率均约 180 FPS，P95 为 5.6–5.7 ms。旧版晨曦营地有首轮长帧，其余多接近刷新率上限。短样本不能证明整体提速。采样后细调了侧闪、后撤姿态，这些固定场景不触发闪避，最终构建另有离线操作抽测。
 
-第一版爆发绘制让角色各部件继承外层阴影，产生大量重复模糊。将阴影限制在光环并简化环境混合后重测。保留 [初测](../output/052/measure/initial/quick.log) 与 [最终对照表](../output/052/measure/comparison.csv)。原始 JSON 中 old 表示 0.5.1，gl 表示 0.5.2。
+第一版爆发绘制让角色各部件继承外层阴影，产生大量重复模糊。将阴影限制在光环并简化环境混合后重测。保留 本地初测 与 [最终对照表](media/comparison.csv)。原始 JSON 中 old 表示 0.5.1，gl 表示 0.5.2。
 
 ## 复现
 
-从源码压缩包解出工程，按 README 安装依赖。基准源码包含在 output/052/base/source.zip。已有 src05 时可跳过解压。硬件测试会拒绝其他 GPU。
+基准和回放需要历史源码。Git 检出可先执行 git archive 2d9cf7e --format=zip -o output/052/base/source.zip（需先创建目录）。从源码压缩包解出工程，按 README 安装依赖。基准源码包含在 output/052/base/source.zip。已有 src05 时可跳过解压。硬件测试会拒绝其他 GPU。
 
 ```powershell
 Expand-Archive output/052/base/source.zip output/052/base/src05

@@ -17,3 +17,11 @@ Windows 便携包构建校验值（SHA-256）
 - cloudflared.exe 为 d0e5ea55d46d0d28e5b55029f5a960b08751594634eb75e43652aeeb0082bcba，与官方发行资产的摘要一致。
 
 本次仅做依赖版本、随附许可、素材来源和哈希检查。未完成完整商业法律审查、平台审核或所有传递依赖的逐项清查。旧图集仅为工程历史记录，不纳入房主发布清单。
+
+## GitHub 公开展示前复核 · 0.5.2
+
+- 现用封面为 src/game/dawn041.png。dawn.png 和 dawn04.png 是不同的旧稿，保留开发记录。三张合计约 8.54 MiB，仅当前封面进入游戏。旧图集由 Pillow 脚本生成，publicDir 已关闭。未发现另行分发的字体文件。
+- 音效来源页的索引标注 artisticdude、CC0。商业发行前应保存原始压缩包、许可页面及下载记录，并核对混音与原始片段的对应关系。程序合成人声没有引用真人录音。
+- AI 标题图须补齐生成记录、生成时适用的工具条款及发行平台披露材料。现有文档不能证明独占性。对外宣传前应排查相似作品与商标冲突。
+- Phaser、ws 的随包许可已核对。独立 HTML 末尾包含 Phaser 和音源声明。含 Node、隧道工具的 Windows 包需另行复核全部第三方清单、再分发声明、版本和签名。工具自身许可不等于托管或隧道服务的商业使用许可。
+- 仓库未新增项目级许可证。[GitHub 许可说明](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)列明公开仓库可被查看和派生。公开后无法确保第三方副本收回。以上是工程记录，商业上线前仍需权利核验。

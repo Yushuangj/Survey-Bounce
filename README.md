@@ -1,49 +1,72 @@
-# 回旋勘测 · Survey Bounce 0.5.2
+# 回旋勘测 · Survey Bounce
 
-一款俯视角四刃冒险游戏。投出飞刃后横移，让同一个目标再吃一次回程攻击。也可以按 F 越过障碍，瞬移到飞刃位置发动旋风斩。
+[![Build and test](https://github.com/Yushuangj/Survey-Bounce/actions/workflows/verify.yml/badge.svg)](https://github.com/Yushuangj/Survey-Bounce/actions/workflows/verify.yml) · **0.5.2** · [English](#english) · [工程档案](docs/INDEX.md)
 
-A top-down action adventure with a returning blade, a five-region campaign and a two-player PvPvE arena. Offline solo and private WebSocket rooms share combat rules.
+一款用键鼠操作的俯视角动作游戏。投出四刃后横移，让回程再穿过敌群。也可以在飞刃越过岩壁时按 F，瞬移到另一侧，打出旋风斩。
 
-## 0.5.2 顺风投刃
+![晨曦营地的旋风斩 · Campaign](docs/media/wind-1280.png)
 
-朝跑动方向出手，可延长飞刃去程。等飞刃离手后再变向，射程会保留。动作、围巾、光照与音效在单机和竞技共用。设置里的「人声」调至 0 可关闭动作发声。
+**单人冒险**从晨曦营地一路走到熔火神殿，完成五区遭遇战并挑战岩兽。**双人竞技**在双生遗迹展开五分钟的 1v1vE。玩家可以争夺野怪、升级能力，或在中央首领出现时伏击对手。
 
-## 切换渲染后端
+![双生遗迹 · Arena](docs/media/arena.jpg)
 
-[WebGL 2 直启版](output/052/Survey-Bounce-WebGL.html)优先启用 WebGL 2，具体设备由浏览器选择。标准版默认 Canvas。打开主菜单的游戏设置，点击渲染模式旁的按钮后页面重新加载。多人竞技大厅也有切换按钮，请在进房前使用。当前模式在按钮上显示。直接打开带 `?render=gl` 的网址可尝试 WebGL 2，带 `?render=canvas` 可强制兼容模式。点击刷新不会将当前对局保存至磁盘。
+| 按键 / Input | 功能 / Action |
+|---|---|
+| WASD · 鼠标 / Mouse | 移动与瞄准 / Move and aim |
+| 左键 / Left click | 投掷并自动折返 / Throw and auto-return |
+| F | 瞬移到自己的飞刃并旋击 / Blink to your blade and spin |
+| Shift | 闪避 / Dodge |
+| Space | 爆发、回血并刷新 F / Burst, heal and reset F |
+| 1–4 | 竞技强化 / Arena upgrades |
+| Esc | 单机暂停，竞技仅打开设置 / Pause solo or open arena settings |
 
-[渲染和实测记录](docs/GALE_052.md) · [单机实机截图](output/052/wind-1280.png)
+朝跑动方向投掷可以延长射程。普通状态下，站定投掷最远 360，全速同向约 597。离手时锁定，之后可自由转向控制回程。
 
-## 开始游戏
-- **单人**：用桌面 Chrome 或 Edge 打开 [Survey-Bounce.html](output/052/Survey-Bounce.html)。按 Enter 开始，无需服务器。
-- **联机**：房主解压 Windows x64 便携包，双击 lan.cmd，同网朋友用 LAN 网址加入。异地可主动运行 public.cmd 并确认临时公网共享。创建房间后分享网址与六位房间码。结束用 stop.cmd。
-- 电脑键鼠操作，暂不支持触屏。WASD 移动，左键投掷，F 旋风，Shift 闪避，Space 爆发，Esc 设置。竞技中 1–4 购买强化。
+## 本地运行 / Quick start
 
-![双生遗迹](output/052/arena.jpg)
+使用 Node.js 24 和 pnpm 11。项目的 packageManager 字段声明具体版本。Use Node.js 24 and pnpm 11 from the repository root.
 
-[操作与玩法](docs/GAME_DESIGN.md) · [开服与发布](docs/RELEASE_GUIDE.md) · [联机说明](docs/NETWORKING.md)
-
-## 本地开发
-使用 Node 24 与 pnpm 11，先检查项目级 .npmrc 的 E 盘路径。源码包不含 node_modules。
-
-```powershell
+~~~sh
+git clone https://github.com/Yushuangj/Survey-Bounce.git
+cd Survey-Bounce
 pnpm install --frozen-lockfile
 pnpm dev
-```
+~~~
 
-生产构建、房间服务和验证分别使用以下命令。pnpm host 会持续运行，请另开终端执行其余检查。
+打开终端显示的网址，按 Enter 开始。Open the printed URL and press Enter.
 
-```powershell
+~~~sh
 pnpm verify
 pnpm host:build
 pnpm host
-pnpm e2e
-node tools/duel.mjs --full
-```
+~~~
 
-0.5.2 的构建与测试产物位于 output/052。直接从 Git 检出时需自行构建。历史文件 output/Survey-Bounce.html 仍是旧版。
+- 构建后直接打开 output/052/Survey-Bounce-WebGL.html 或兼容版 Survey-Bounce.html，单机无需联网。构建产物不随 Git 检出。
+- 联机访问 http://127.0.0.1:8787/#arena ，创建房间。默认只监听本机。局域网请改用 node output/052/host/server.cjs --lan 启动，同网朋友使用房主的局域网 IP 和六位房间码。停止服务按 Ctrl+C。详见[联机说明](docs/NETWORKING.md)。
+- 浏览器回归需先运行 pnpm exec playwright install chromium，再运行 pnpm e2e。双端测试运行 node tools/duel.mjs。
 
-## 工程档案
-[架构](docs/ARCHITECTURE.md) · [性能](docs/PERFORMANCE_REPORT.md) · [测试](docs/TEST_REPORT.md) · [技术债](docs/TECHNICAL_DEBT.md) · [路线](docs/ROADMAP.md) · [变更](docs/CHANGELOG.md)
+## 工程与路线
 
-[开发日志](docs/DEV_LOG.md) · [AI 协作](docs/AI_DEVELOPMENT_LOG.md) · [资源许可](docs/ASSET_LICENSES.md) · [展示建议](docs/PORTFOLIO.md) · [文件清单](docs/FILES.md)
+Phaser 4 管理场景。TypeScript 战斗核心以 5 ms 固定步长运行。单机在浏览器模拟，竞技由 Node.js 与 ws 运行权威模拟。WebGL 2 分层绘制地形和精灵，Canvas 保留手绘细节和兼容回退。Vite 构建独立 HTML。
+
+[0.5.2 实测](docs/GALE_052.md) · [性能数据](docs/media/comparison.csv) · [架构](docs/ARCHITECTURE.md) · [更新历史](docs/CHANGELOG.md)
+
+后续计划从多武器切换开始，再探索非线性地图与存档、小队竞技、公开试玩及商业发行。详见[路线图](docs/ROADMAP.md)。
+
+项目由个人主导设计、取舍和试玩。AI 辅助编程、标题插画、测试脚本及文档整理。四刃设计来自作者手绘草图。[开发记录](docs/AI_DEVELOPMENT_LOG.md) · [素材与许可](docs/ASSET_LICENSES.md)
+
+## English
+
+Survey Bounce is a top-down action game about controlling the return path of a spinning blade. Run into a throw to extend its reach, then sidestep to hit enemies again. Explore five connected regions offline or race a friend for points in a five-minute PvPvE arena.
+
+Use the controls and setup commands above. After pnpm verify, open output/052/Survey-Bounce-WebGL.html offline. For multiplayer, build the host and run node output/052/host/server.cjs --lan on a trusted network. Open the arena URL above and share your LAN address and room code with a friend. The browser client needs no Node installation.
+
+Phaser manages scenes, while TypeScript runs a shared fixed-step simulation in the browser or on an authoritative Node.js WebSocket server. Rendering combines WebGL 2 and Canvas. Vitest covers game rules and Playwright covers browser flows. Planned milestones include more weapons, branching exploration, saves, team modes and a commercial release.
+
+This is a personal project with AI assistance for code, cover art, testing and documentation. The creator directs gameplay, visual choices and playtesting.
+
+## 权利声明 / Rights
+
+项目公开供展示与查阅，未授予项目级开源许可。原创内容保留权利，第三方组件遵循各自许可。
+
+All rights reserved for original project content. No project-wide open-source license is granted. Third-party components remain subject to their respective terms.

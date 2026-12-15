@@ -21,7 +21,7 @@ Playwright 1.65.2, pnpm 11.19.0.
 
 ## Global Constraints
 
-- All files stay under `E:\GPTWorkPlace\boomerang-game`.
+- Keep project files in the repository workspace.
 - Do not write generated project files to C:.
 - Design baseline is the approved `2026-12-08-boomerang-game-design.md`.
 - Player HP is 3 and every accepted enemy source deals exactly 1.
