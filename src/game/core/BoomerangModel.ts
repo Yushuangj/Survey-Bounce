@@ -16,7 +16,24 @@ const normalise = (vector: Vec2): Vec2 | null => {
 const distanceBetween = (from: Vec2, to: Vec2): number =>
   Math.hypot(to.x - from.x, to.y - from.y);
 
+export function launchRange(unit: Vec2, move: Vec2, boost: boolean) {
+  const m = normalise(move);
+  const projection = m
+    ? Math.max(0, Math.min(1, m.x * unit.x + m.y * unit.y))
+    : 0;
+  const v =
+    GAMEPLAY.boomerang.outboundSpeed *
+    (boost ? GAMEPLAY.ultimate.boomerangSpeedMultiplier : 1);
+  return (
+    (GAMEPLAY.boomerang.range * v) /
+    (v - GAMEPLAY.player.moveSpeed * projection)
+  );
+}
 export class BoomerangModel {
+  private reach: number = GAMEPLAY.boomerang.range;
+  get lockedRange() {
+    return this.reach;
+  }
   private currentPosition: Vec2 = { x: 0, y: 0 };
   private throwOrigin: Vec2 = { x: 0, y: 0 };
   private throwDirection: Vec2 = { x: 1, y: 0 };
@@ -52,7 +69,13 @@ export class BoomerangModel {
     this.speedMultiplier = Math.max(0, multiplier);
   }
 
-  throwAt(origin: Vec2, direction: Vec2, now: number): boolean {
+  throwAt(
+    origin: Vec2,
+    direction: Vec2,
+    now: number,
+    move: Vec2 = { x: 0, y: 0 },
+    boost = false,
+  ): boolean {
     if (this.currentPhase !== "ready") {
       return false;
     }
@@ -65,6 +88,7 @@ export class BoomerangModel {
     this.currentPosition = { ...origin };
     this.throwOrigin = { ...origin };
     this.throwDirection = normalisedDirection;
+    this.reach = launchRange(normalisedDirection, move, boost);
     this.travelledDistance = 0;
     this.currentPhase = "outbound";
     this.outbound.clear();
@@ -83,7 +107,7 @@ export class BoomerangModel {
           safeDeltaMs) /
         1000;
       this.travelledDistance = Math.min(
-        GAMEPLAY.boomerang.range,
+        this.reach,
         this.travelledDistance + step,
       );
       this.currentPosition = {
@@ -91,7 +115,7 @@ export class BoomerangModel {
         y: this.throwOrigin.y + this.throwDirection.y * this.travelledDistance,
       };
 
-      if (this.travelledDistance >= GAMEPLAY.boomerang.range) {
+      if (this.travelledDistance >= this.reach) {
         this.currentPhase = "returning";
       }
       return;
@@ -116,6 +140,7 @@ export class BoomerangModel {
     ) {
       this.currentPosition = { ...playerPosition };
       this.currentPhase = "ready";
+      this.reach = GAMEPLAY.boomerang.range;
       return;
     }
 
@@ -123,6 +148,7 @@ export class BoomerangModel {
     if (!direction) {
       this.currentPosition = { ...playerPosition };
       this.currentPhase = "ready";
+      this.reach = GAMEPLAY.boomerang.range;
       return;
     }
 
@@ -138,12 +164,14 @@ export class BoomerangModel {
     }
 
     this.currentPhase = "spinning";
+    this.reach = GAMEPLAY.boomerang.range;
     return true;
   }
 
   finishSpin(): void {
     if (this.currentPhase === "spinning") {
       this.currentPhase = "ready";
+      this.reach = GAMEPLAY.boomerang.range;
     }
   }
 
@@ -162,6 +190,7 @@ export class BoomerangModel {
     this.currentPosition = { ...playerPosition };
     this.travelledDistance = 0;
     this.currentPhase = "ready";
+    this.reach = GAMEPLAY.boomerang.range;
     this.outbound.clear();
     this.returning.clear();
   }

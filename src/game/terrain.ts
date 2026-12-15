@@ -110,6 +110,23 @@ const segments = nodes.slice(1).map((b, i) => {
   };
 });
 
+export function surface(x: number, y: number, arena = false) {
+  if (arena)
+    return Math.hypot(x - 1600, y - 1000) < 300 || Math.abs(y - 1000) < 86
+      ? "stone"
+      : "grass";
+  if (x >= 2670 && x <= 3140 && Math.abs(y - 335 + (x - 2670) * 0.277) < 72)
+    return "wood";
+  const { edge, biome } = sample(x, y),
+    b = Math.round(biome);
+  return b === 1
+    ? "sand"
+    : b === 2 || b === 4
+      ? "stone"
+      : edge > -54
+        ? "water"
+        : "grass";
+}
 function sample(x: number, y: number) {
   let edge = Infinity,
     trail2 = Infinity,

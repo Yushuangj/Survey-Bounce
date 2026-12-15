@@ -5,7 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 const port = 8797;
-const server = spawn(process.execPath, ["output/051/host/server.cjs"], {
+const server = spawn(process.execPath, ["output/052/host/server.cjs"], {
   env: { ...process.env, PORT: String(port) },
   windowsHide: true,
 });
@@ -119,7 +119,7 @@ try {
   await sleep(30500);
   assert.equal(latest.winner, 0);
   first.close();
-  writeFileSync("output/051/network.json", JSON.stringify(result, null, 2));
+  writeFileSync("output/052/network.json", JSON.stringify(result, null, 2));
   console.log("full room, reconnect and 30 second forfeit passed");
 } finally {
   server.kill();

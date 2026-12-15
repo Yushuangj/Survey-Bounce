@@ -26,6 +26,6 @@ jobs:
         with:
           name: regression
           path: |
-            output/051/*.jpg
-            output/051/*.png
+            output/052/*.jpg
+            output/052/*.png
             test-results

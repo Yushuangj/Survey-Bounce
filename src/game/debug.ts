@@ -39,6 +39,7 @@ export function debugApi(
         transition: r.transition,
         playerX: r.p.x,
         playerY: r.p.y,
+        lockedRange: r.disc.lockedRange,
         throwOrigin: { ...r.disc.origin },
         boomerangX: r.disc.position.x,
         boomerangY: r.disc.position.y,

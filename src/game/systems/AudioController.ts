@@ -1,3 +1,4 @@
+import { style } from "../look";
 import { areas } from "./EncounterDirector";
 import { GAMEPLAY } from "../config/gameplay";
 import bankUrl from "./sounds/foley.mp3?inline";
@@ -14,7 +15,7 @@ type Voice = { source: AudioBufferSourceNode; level: GainNode };
 type Flight = Voice & { stereo: StereoPannerNode; tone: BiquadFilterNode };
 type Layer = "effects" | "music" | "ambience";
 
-const level: Record<Cue, number> = {
+const levels: Record<Cue, number> = {
   throw: 0.67,
   turn: 0.46,
   catch: 0.63,
@@ -157,11 +158,103 @@ export class AudioController {
     return { source, level };
   }
 
-  play(name: SoundName) {
-    this.effect(name);
+  private tones = new Map<string, AudioBuffer>();
+  private nextVoice = 0;
+  private foot?: { x: number; y: number };
+  private travelled = 0;
+  walk(active: boolean, p: { x: number; y: number }, material: string) {
+    const d = this.foot ? Math.hypot(p.x - this.foot.x, p.y - this.foot.y) : 0;
+    this.foot = active ? { x: p.x, y: p.y } : undefined;
+    if (!active || d > 55) {
+      this.travelled = 0;
+      return;
+    }
+    this.travelled += d;
+    if (this.travelled >= 53) {
+      this.travelled %= 53;
+      this.accent(material, 0.17, 0);
+    }
   }
-
-  private effect(name: Cue, pan = 0) {
+  private accent(key: string, gain: number, pan: number, vocal = false) {
+    const c = this.context;
+    if (!gain || !c || !this.buses || document.hidden || c.state !== "running")
+      return;
+    let b = this.tones.get(key);
+    if (!b) {
+      const rate = 24000,
+        duration = vocal
+          ? key === "ultimateStart"
+            ? 0.33
+            : 0.205
+          : key === "cloth"
+            ? 0.18
+            : 0.11;
+      b = c.createBuffer(1, Math.floor(rate * duration), rate);
+      const a = b.getChannelData(0);
+      let filter = 0,
+        phase = 0;
+      const pitch: Record<string, number> = {
+        wood: 240,
+        stone: 427,
+        water: 710,
+        sand: 152,
+        grass: 123,
+        cloth: 85,
+        metal: 2200,
+      };
+      const hz = pitch[key] ?? 220;
+      for (let i = 0; i < a.length; i++) {
+        const u = i / a.length,
+          t = i / rate,
+          n = Math.random() * 2 - 1;
+        filter += (n - filter) * (key === "sand" ? 0.18 : 0.4);
+        if (vocal) {
+          const f =
+            (key === "playerDamage" ? 228 : 184) *
+            (1 + 0.19 * Math.sin(5 * u) - 0.16 * u);
+          phase += (2 * Math.PI * f) / rate;
+          let voiced = 0;
+          for (let h = 1; h <= 14; h++) {
+            const freq = h * f;
+            voiced +=
+              Math.sin(h * phase) *
+              (0.44 / h +
+                0.23 * Math.exp(-(((freq - 760 + u * 350) / 204) ** 2)) +
+                0.095 * Math.exp(-(((freq - 1360) / 270) ** 2)));
+          }
+          a[i] =
+            Math.tanh(voiced + filter * (0.17 + u * 0.64)) *
+            Math.sin(Math.PI * u) ** 0.8;
+        } else {
+          const tap = Math.sin(
+            6.283 * t * hz * (key === "water" ? 1 + u * 0.48 : 1),
+          );
+          a[i] =
+            key === "cloth"
+              ? filter * Math.sin(Math.PI * u) ** 2
+              : Math.min(1, u * 40) *
+                Math.exp(-5 * u) *
+                (tap * (["grass", "sand"].includes(key) ? 0.13 : 0.54) +
+                  filter * 0.75);
+        }
+      }
+      this.tones.set(key, b);
+    }
+    const src = c.createBufferSource(),
+      g = c.createGain(),
+      st = c.createStereoPanner();
+    src.buffer = b;
+    src.playbackRate.value = 0.92 + Math.random() * 0.16;
+    g.gain.value = gain;
+    st.pan.value = pan;
+    src.connect(g).connect(st).connect(this.buses.effects);
+    src.start();
+  }
+  play(name: SoundName, pan = 0, level = 1) {
+    if (!Object.hasOwn(levels, name) || !level) return;
+    this.effect(name, pan, level);
+  }
+  private effect(name: Cue, pan = 0, attenuation = 1) {
     const c = this.context;
     if (!this.bank || !c || c.state !== "running" || document.hidden) return;
     const now = c.currentTime;
@@ -170,6 +263,19 @@ export class AudioController {
     if (now - (this.lastPlayed.get(name) ?? -1) < interval) return;
     this.lastPlayed.set(name, now);
 
+    if (name === "dash" || name === "throw")
+      this.accent("cloth", 0.29 * attenuation, pan);
+    if (name === "double" || name === "catch")
+      this.accent("metal", 0.17 * attenuation, pan);
+    if (
+      style.voice &&
+      now > this.nextVoice &&
+      (["spin", "ultimateStart", "playerDamage"].includes(name) ||
+        (name === "dash" && Math.random() < 0.2))
+    ) {
+      this.nextVoice = now + 1.6;
+      this.accent(name, style.voice * 0.086 * attenuation, pan, true);
+    }
     const pool = cues[name];
     // Randomize the first cue, then exclude the most recent take.
     const previous = this.variants.get(name);
@@ -185,7 +291,7 @@ export class AudioController {
       fadeOut(oldest, now);
       this.voices.delete(oldest);
     }
-    const voice = this.voice(this.bank, "effects", level[name]);
+    const voice = this.voice(this.bank, "effects", levels[name] * attenuation);
     const { source } = voice;
     if (pan) {
       const stereo = c.createStereoPanner();
@@ -202,9 +308,9 @@ export class AudioController {
       if (this.ending === voice) this.ending = undefined;
     };
     source.start(now, start, duration);
-    if (this.theme && level[name] >= 0.62) {
+    if (this.theme && levels[name] * attenuation >= 0.62) {
       const gain = this.theme.level.gain;
-      const heavy = level[name] >= 0.8;
+      const heavy = levels[name] * attenuation >= 0.8;
       hold(gain, now);
       gain.linearRampToValueAtTime(heavy ? 0.086 : 0.154, now + 0.023);
       gain.setTargetAtTime(0.24, now + (heavy ? 0.21 : 0.09), 0.132);

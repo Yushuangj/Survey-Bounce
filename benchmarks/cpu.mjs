@@ -7,7 +7,7 @@ const v = await createServer({
 });
 try {
   const engines = [];
-  for (const root of ["/output/051/base/src05", ""]) {
+  for (const root of ["/output/052/base/src05", ""]) {
     const { Run } = await v.ssrLoadModule(root + "/src/game/core/Run.ts");
     const { Enemy } = await v.ssrLoadModule(
       root + "/src/game/core/Encounter.ts",
@@ -73,7 +73,7 @@ try {
       );
     }
   }
-  fs.writeFileSync("output/051/cpu.json", JSON.stringify(output));
+  fs.writeFileSync("output/052/cpu.json", JSON.stringify(output));
 } finally {
   await v.close();
 }

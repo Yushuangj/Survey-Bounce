@@ -6,7 +6,7 @@ const paired = process.argv[3];
 const version = process.argv[2] || "current",
   base = version === "base",
   soak = version === "soak";
-const dir = "output/051/";
+const dir = "output/052/";
 const result = await build({
   configFile: false,
   resolve: {

@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
-const dir = "output/051/",
+const dir = "output/052/",
   host = dir + "host/";
 const server = spawn(
   process.platform === "win32" ? host + "node.exe" : process.execPath,
@@ -94,6 +94,10 @@ try {
     () => window.snap?.time > 5000 && window.sock.readyState === 1,
   );
   await z.keyboard.press("Escape");
+  await z.locator('[data-opt="level"]').selectOption("1");
+  assert.equal(await z.locator('[data-opt="air"]').isChecked(), false);
+  await z.locator('[data-opt="voice"]').fill("0");
+  await z.screenshot({ path: dir + "arena-settings.jpg" });
   await z.click("#close");
   console.log("reconnected", await a.evaluate(() => window.snap.time));
   if (process.argv.includes("--full")) {

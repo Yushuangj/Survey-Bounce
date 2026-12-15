@@ -1,3 +1,4 @@
+import { style } from "./look";
 // Original procedural wind animation. Both passes use the same world-space
 // geometry, split at the waist so the upper arcs can pass behind the explorer.
 const { PI, sin, cos, min, max, pow } = Math;
@@ -107,7 +108,25 @@ export function whirlwind(
   }
 
   // Fixed per-particle phases keep the two passes in sync even during hit stop.
-  for (let i = 0; i < 30; i++) {
+  for (let i = 0; i < 4; i++) {
+    c.save();
+    c.rotate((i * PI) / 2 - phase * 0.66);
+    c.globalAlpha *= (1 - fade) ** 2 * charge;
+    c.translate(radius + fade * 42, 0);
+    c.fillStyle = boosted ? "#fff59c" : "#eeffff";
+    c.beginPath();
+    c.moveTo(0, -22);
+    c.lineTo(3, -3);
+    c.lineTo(13, 0);
+    c.lineTo(3, 3);
+    c.lineTo(0, 22);
+    c.lineTo(-3, 3);
+    c.lineTo(-13, 0);
+    c.lineTo(-3, -3);
+    c.fill();
+    c.restore();
+  }
+  for (let i = 0; i < 30 * style.particles; i++) {
     const seed = (i * 0.41389 + 0.21) % 1;
     const a = i * 2.4 + phase * (0.8 + 0.08 * sin(5 * i));
     const r = radius * (0.58 + 0.56 * seed) + fade * (27 + seed * 44);

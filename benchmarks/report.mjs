@@ -1,5 +1,5 @@
 import fs from "node:fs"
-const file=name=>'output/051/'+name+'.json'
+const file=name=>'output/052/'+name+'.json'
 const get=name=>JSON.parse(fs.readFileSync(file(name)))
 const mean=a=>a.reduce((x,y)=>x+y,0)/a.length
 const percentile=(a,q)=>a[Math.max(0,Math.ceil(a.length*q)-1)]

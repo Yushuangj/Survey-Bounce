@@ -1,3 +1,5 @@
+import { options } from "../game/look";
+import { surface } from "../game/terrain";
 import { resolution } from "../game/camera";
 import { enabled, switchBackend } from "../game/WorldRenderer";
 import { Field } from "./render";
@@ -165,7 +167,15 @@ export function arenaClient() {
           continue;
         }
         fx.push({ ...e, at: now });
-        if (e.owner === id || e.damage) audio.play(e.kind as SoundName);
+        const me = s.players[id]!,
+          dx = e.x - me.x;
+        if (e.owner === id) audio.play(e.kind as SoundName);
+        else
+          audio.play(
+            e.kind as SoundName,
+            Math.max(-1, Math.min(1, dx / 640)),
+            0.75 * Math.max(0, 1 - Math.hypot(dx, e.y - me.y) / 860),
+          );
       }
       if (!m.connected[1 - id]) {
         note = "对手断线 · 等待重连";
@@ -270,12 +280,14 @@ export function arenaClient() {
               music +
               '"></label><label>环境 <input id="ambience" type="range" min="0" max="10" value="' +
               ambience +
-              '"></label><button id="close">继续</button>' +
+              '"></label>' +
+              options(true) +
+              '<button id="close">继续</button>' +
               back
           : "",
       );
       if (menu)
-        ui.querySelectorAll("input").forEach(
+        ui.querySelectorAll<HTMLInputElement>("input:not([data-opt])").forEach(
           (el) =>
             (el.oninput = () => {
               const val = Number(el.value);
@@ -370,12 +382,14 @@ export function arenaClient() {
         return {
           ...p,
           ...predicted,
+          facing: angle,
           angle: p.pose === "dash" ? p.angle : angle,
         };
       }
       const l = a.s.players[p.id]!,
         r = b.s.players[p.id]!;
-      if (Math.hypot(l.x - r.x, l.y - r.y) > 90) return r;
+      if (r.spinMs > l.spinMs || Math.hypot(l.x - r.x, l.y - r.y) > 90)
+        return r;
       const disc =
         l.disc && r.disc
           ? {
@@ -408,6 +422,7 @@ export function arenaClient() {
       c.strokeStyle = "#ffda74";
       c.stroke();
     }
+    audio.walk(!me.respawn && !me.dashMs, me, surface(me.x, me.y, true));
     audio.update(
       true,
       s.mobs.some((m) => m.kind === "boss") ? 4 : 0,

@@ -7,6 +7,7 @@ import { GAMEPLAY as G } from "../config/gameplay";
 export interface Weapon extends Pick<BoomerangModel, keyof BoomerangModel> {
   readonly windup: number;
   readonly throwAngle: number;
+  readonly catchAngle: number;
   queue(r: Run, aim: Vec2): void;
   cancelThrow(): void;
   prepareThrow(r: Run, dt: number): void;
@@ -18,6 +19,7 @@ export class BladeWeapon extends BoomerangModel implements Weapon {
   windup = 0;
   private bufferedSpin = false;
   throwAngle = 0;
+  catchAngle = 0;
   special(r: Run) {
     if (r.spinRequest && r.skill.canUseF() && this.activateSpin()) {
       r.skill.consumeF();
@@ -73,6 +75,7 @@ export class BladeWeapon extends BoomerangModel implements Weapon {
         }
       }
       if (this.phase === "ready") {
+        this.catchAngle = bearing(r.p, prev);
         r.action = "catch";
         r.actionTime = 115;
         r.effect(r.p, "catch", 0);
@@ -109,7 +112,21 @@ export class BladeWeapon extends BoomerangModel implements Weapon {
     this.windup = timer(this.windup, dt);
     if (this.windup) return;
     const direction = { x: r.aim.x - r.p.x, y: r.aim.y - r.p.y };
-    if (this.throwAt(r.p, direction, r.clock)) {
+    const walking = !r.dash && !r.spin && (r.move.x || r.move.y);
+    const delta = walking
+      ? step(
+          r.p,
+          Math.atan2(r.move.y, r.move.x),
+          (G.player.moveSpeed * dt) / 1000,
+        )
+      : r.p;
+    const at = walking ? r.safe(delta) : r.p;
+    const moving = dist(at, r.p) > 0.001;
+    const boost =
+      r.skill.isUltimateActive || (r.ultRequest && r.skill.energy.isReady);
+    if (
+      this.throwAt(r.p, direction, r.clock, moving ? r.move : undefined, boost)
+    ) {
       this.throwAngle = bearing(r.p, r.aim);
       r.throws++;
       r.action = "throw";

@@ -14,10 +14,10 @@ const { pathToFileURL } = require("node:url");
         if (r.url().startsWith("http")) errors.push(r.url());
       });
       await p.goto(
-        pathToFileURL("output/051/Survey-Bounce-WebGL.html").href,
+        pathToFileURL("output/052/Survey-Bounce-WebGL.html").href,
       );
       await p.waitForTimeout(500);
-      await p.screenshot({ path: "output/051/title-" + width + ".png" });
+      await p.screenshot({ path: "output/052/title-" + width + ".png" });
       await p.locator("[data-action=start]").click({ timeout: 2500 });
       await p.waitForTimeout(400);
       const top = await p
@@ -29,7 +29,7 @@ const { pathToFileURL } = require("node:url");
       if (top[0] !== "webgl2" || !top[1])
         throw Error("Missing GL or opaque foreground");
       const pixels = await p.screenshot({
-        path: "output/051/scene-" + width + ".png",
+        path: "output/052/scene-" + width + ".png",
       });
       const covered = await p.evaluate(async (bytes) => {
         const img = await createImageBitmap(
@@ -47,7 +47,7 @@ const { pathToFileURL } = require("node:url");
       await p.waitForTimeout(235);
       await p.keyboard.press("f");
       await p.waitForTimeout(120);
-      await p.screenshot({ path: "output/051/wind-" + width + ".png" });
+      await p.screenshot({ path: "output/052/wind-" + width + ".png" });
       await p.keyboard.press("Escape");
       for (const k of ["flash", "shake", "volume-", "music-", "ambience-"])
         await p.locator('[data-action="' + k + '"]').click({ timeout: 2500 });

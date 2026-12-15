@@ -184,6 +184,14 @@ class Fighter extends Run {
       ult: s.ultimateRemainingMs,
       f: s.fCooldown.remainingMs,
       shift: s.dashCooldown.remainingMs,
+      walk: { ...this.move },
+      facing: bearing(this.p, this.aim),
+      dashMs: this.dash,
+      spinMs: this.spin,
+      catchAngle: this.disc.catchAngle,
+      throwAngle: this.throwAngle,
+      recoil: this.recoilAngle,
+      range: this.disc.lockedRange,
       angle: this.dash ? this.dashAngle : bearing(this.p, this.aim),
       pose: this.respawn
         ? "death"

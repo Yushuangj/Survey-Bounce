@@ -2,20 +2,20 @@ import { build } from "vite";
 import { chromium } from "@playwright/test";
 import fs from "node:fs";
 import { resolve } from "node:path";
-const dir = "output/051/measure/";
+const dir = "output/052/measure/";
 fs.mkdirSync(dir, { recursive: true });
 const mode = process.argv[2] || "visual",
   visual = mode === "visual",
   soak = mode === "soak",
   quick = mode === "quick";
 // A running suite may be asked to finish after its current stage.
-if (mode === "matrix" && fs.existsSync("output/051/pause-matrix")) {
+if (mode === "matrix" && fs.existsSync("output/052/pause-matrix")) {
   console.log("Matrix deferred by operator. No additional GPU work started.");
   process.exit(0);
 }
 const code = {};
 for (const key of ["old", "current"]) {
-  const root = key === "old" ? "output/051/base/src05/src" : "src";
+  const root = key === "old" ? "output/052/base/src05/src" : "src";
   code[key] = (
     await build({
       configFile: false,
@@ -111,7 +111,7 @@ try {
           const args = {
             label,
             width,
-            gl: variant === "gl",
+            gl: variant !== "canvas",
             timers: mode === "matrix",
             auto: res === "auto",
             visual,

@@ -4,7 +4,7 @@ import { nodes } from "@game/world";
 import { paint } from "@game/field";
 import { Field } from "@arena/render";
 import { Arena } from "@arena/simulation";
-import { WorldRenderer } from "../src/game/WorldRenderer";
+import { WorldRenderer } from "@game/WorldRenderer";
 
 export function fixture(label, gl, width) {
   const canvas = document.createElement("canvas");

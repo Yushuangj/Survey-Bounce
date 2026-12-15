@@ -1,3 +1,5 @@
+import { style, save } from "../look";
+import { surface } from "../terrain";
 import Phaser from "phaser";
 import { Run } from "../core/Run";
 import { rocks } from "../world";
@@ -21,8 +23,8 @@ export class LevelScene extends Phaser.Scene {
   private ambience = 4;
   private view = new Camera();
   private deathTime = 0;
-  private shake = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  private flash = this.shake;
+  private shake = style.shake;
+  private flash = style.flash;
   private fresh() {
     return new Run(
       () => rocks,
@@ -173,11 +175,13 @@ export class LevelScene extends Phaser.Scene {
       return;
     }
     if (action === "shake") {
-      this.shake = !this.shake;
+      style.shake = this.shake = !this.shake;
+      save();
       return;
     }
     if (action === "flash") {
-      this.flash = !this.flash;
+      style.flash = this.flash = !this.flash;
+      save();
       return;
     }
     if (action === "start" || action === "restart") {
@@ -226,6 +230,11 @@ export class LevelScene extends Phaser.Scene {
       if (r.status === "defeat") this.deathTime += dt;
       if (r.status !== "defeat" || this.deathTime >= 400) this.mode = r.status;
     }
+    this.audioFx.walk(
+      this.mode === "play" && !r.dash,
+      r.p,
+      surface(r.p.x, r.p.y),
+    );
     this.audioFx.update(
       this.mode === "play" && r.status === "play",
       r.stage,

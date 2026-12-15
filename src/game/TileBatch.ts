@@ -7,6 +7,10 @@ export class TileBatch {
   private next = 0;
   private active = new Set<HTMLCanvasElement>();
   uploads = 0;
+  readonly lamps = new Float32Array(24);
+  private lights: WebGLUniformLocation | null;
+  private params: WebGLUniformLocation | null;
+  readonly sky = new Float32Array(4);
   constructor(
     readonly gl: WebGL2RenderingContext,
     edge: number,
@@ -42,12 +46,32 @@ export class TileBatch {
  precision highp sampler2DArray;
  uniform sampler2DArray atlas;
  in vec3 uv;out vec4 color;
- void main(){color=texture(atlas,uv);}`,
+ uniform vec4 lamps[6],sky;
+ void main(){
+   vec2 p=vec2(gl_FragCoord.x,sky.y-gl_FragCoord.y)*720./sky.y;
+   vec2 offset=vec2(0.);
+   vec3 light=vec3(0.);
+   for(int i=0;i<6;i++){
+     vec4 l=lamps[i];
+     if(l.z<=0.)continue;
+     vec2 delta=p-l.xy;
+     float d=length(delta);
+     float k=max(0.,1.-d/l.z);
+     light+=mix(vec3(.05,.79,1.),vec3(1.,.55,.08),step(0.,l.w))*abs(l.w)*k*k;
+     if(abs(l.w)>.6&&sky.z>0.)offset+=delta/max(1.,d)*k*sin(d*.16-sky.x*31.)*1.45;
+   }
+   vec2 uv2=uv.xy+clamp(offset,vec2(-1.45),vec2(1.45))/vec2(textureSize(atlas,0).xy);
+   color=texture(atlas,vec3(uv2,uv.z));
+   vec2 a=(p-vec2(640.,360.))/vec2(780.,510.);
+   color.rgb=color.rgb*(1.-sky.w*.063*dot(a,a))+light*(1.-color.rgb);
+ }`,
       ),
     );
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw Error("tile link");
     gl.useProgram(p);
+    this.lights = gl.getUniformLocation(p, "lamps[0]");
+    this.params = gl.getUniformLocation(p, "sky");
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.enableVertexAttribArray(0);
     gl.enableVertexAttribArray(1);
@@ -109,6 +133,8 @@ export class TileBatch {
     const g = this.gl;
     g.viewport(0, 0, g.drawingBufferWidth, g.drawingBufferHeight);
     g.useProgram(this.program);
+    g.uniform4fv(this.lights, this.lamps);
+    g.uniform4fv(this.params, this.sky);
     g.bufferData(
       g.ARRAY_BUFFER,
       new Float32Array(this.vertices),

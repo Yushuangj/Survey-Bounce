@@ -3,8 +3,8 @@ param([switch]$MatrixOnly)
 $ErrorActionPreference='Stop'
 $env:RESUME='1'
 # Explicit restart clears the local one-shot pause left by a previous run.
-if (Test-Path -LiteralPath 'output/051/pause-matrix'){Remove-Item -LiteralPath 'output/051/pause-matrix'}
-$log='output/051/matrix.log'
+if (Test-Path -LiteralPath 'output/052/pause-matrix'){Remove-Item -LiteralPath 'output/052/pause-matrix'}
+$log='output/052/matrix.log'
 function Invoke-SurveyBenchmark([string]$mode,[string]$sizes,[string[]]$cases){
     $env:RES=$sizes
     node benchmarks/run.mjs $mode @cases >> $log 2>&1

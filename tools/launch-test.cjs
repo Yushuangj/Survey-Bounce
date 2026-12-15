@@ -2,7 +2,7 @@ const {spawn}=require('node:child_process')
 const {once}=require('node:events')
 const {setTimeout:sleep}=require('node:timers/promises')
 const assert=require('node:assert/strict')
-const root=process.argv[2]||'output/051/host/'
+const root=process.argv[2]||'output/052/host/'
 function launch(flag){
  const p=spawn(root+'node.exe',[root+'start.cjs',flag],{windowsHide:true})
  p.stdout.pipe(process.stdout);p.stderr.pipe(process.stderr)

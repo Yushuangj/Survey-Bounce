@@ -1,3 +1,7 @@
+import { lamps, lightGround, sky } from "../game/Lighting";
+import { style } from "../game/look";
+import { surface } from "../game/terrain";
+import { ranger } from "../game/Ranger";
 import { WorldRenderer, enabled } from "../game/WorldRenderer";
 import { actor } from "../game/actors";
 import { whirlwind } from "../game/whirlwind";
@@ -230,15 +234,31 @@ export class Field implements Renderer {
       v = this.cam;
     v.x = Math.max(0, Math.min(1920, p.x - 640));
     v.y = Math.max(0, Math.min(1280, p.y - 360));
+    const hit = fx.find(
+      (f) =>
+        f.owner === id &&
+        time - f.at < 100 &&
+        ["spin", "ultimateStart", "playerDamage"].includes(f.kind),
+    );
+    if (style.shake && hit) {
+      const k = (100 - time + hit.at) * 0.03;
+      v.x = Math.max(0, Math.min(1920, v.x + k * Math.cos(time)));
+      v.y = Math.max(0, Math.min(1280, v.y + k * Math.sin(time)));
+    }
     c.save();
     c.translate(-v.x, -v.y);
     c.lineJoin = c.lineCap = "round";
     const gpu = this.renderer;
     gpu.camera(c);
+    const lights = s.players.flatMap((o) =>
+      o.respawn ? [] : lamps(o, o.ult, o.spinMs, o.dashMs, o.disc),
+    );
+    lightGround(gpu.ground, v, time, lights);
     if (gpu.ground) {
       gpu.ground.add(this.bg, -v.x, -v.y);
       gpu.ground.flush();
     } else c.drawImage(this.bg, 0, 0);
+    sky(c, v, time, 0, lights, !!gpu.ground);
     const base = c;
     function local(
       x: number,
@@ -339,15 +359,41 @@ export class Field implements Renderer {
     }
     for (const o of s.players) {
       const col = team[o.id]!;
-      if (o.respawn) continue;
-      local(o.x, o.y, o.pose === "spin" ? 480 : 200, "", () => {
+      if (o.respawn) {
+        if (o.respawn > 4500)
+          local(o.x, o.y, 248, "", () =>
+            ranger(c, this, o, time, "", 5000 - o.respawn),
+          );
+        continue;
+      }
+      local(o.x, o.y, o.pose === "spin" ? 480 : 248, "", () => {
         if (o.ult) ring(c, o, 42 + Math.sin(time / 70) * 4, gold, 4);
         if (o.pose === "spin")
-          whirlwind(c, o.x, o.y, time % 180, !!o.ult, false);
+          whirlwind(c, o.x, o.y, 200 - o.spinMs, !!o.ult, false);
         ring(c, o, 32, col, 3);
         c.save();
-        if (o.guard) c.globalAlpha = 0.7 + 0.22 * Math.sin(time / 40);
-        actor(c, "player", o.x, o.y, o.angle, o.pose, time, o.progress);
+        if (o.guard && style.flash)
+          c.globalAlpha = 0.7 + 0.22 * Math.sin(time / 40);
+        if (o.dashMs && style.echo)
+          for (let i = 2; i > 0; i--) {
+            c.save();
+            c.globalAlpha = 0.32 / i;
+            ranger(
+              c,
+              this,
+              {
+                ...o,
+                x: o.x - i * 26 * Math.cos(o.angle),
+                y: o.y - i * 26 * Math.sin(o.angle),
+              },
+              time,
+              "",
+              0,
+              true,
+            );
+            c.restore();
+          }
+        ranger(c, this, o, time, surface(o.x, o.y, true));
         c.restore();
         text(
           c,

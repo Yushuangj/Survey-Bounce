@@ -63,7 +63,14 @@ test("surveys five areas using only keyboard and mouse", async ({ page }) => {
     }
     if (!seen.has(s.stage) && s.fighting && !s.transition) {
       seen.add(s.stage);
-      await page.screenshot({ path: "output/051/"+(process.env.GL_RUN?"gl-":"")+"area-" + s.stage + ".png" });
+      await page.screenshot({
+        path:
+          "output/052/" +
+          (process.env.GL_RUN ? "gl-" : "") +
+          "area-" +
+          s.stage +
+          ".png",
+      });
     }
     const a = guide(s);
     await setKeys(a.keys);

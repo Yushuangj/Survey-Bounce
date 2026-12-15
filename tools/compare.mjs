@@ -2,7 +2,7 @@ import {build} from "vite"
 import {chromium} from "@playwright/test"
 import {resolve} from "node:path"
 import {writeFileSync} from "node:fs"
-const dir="output/051/"
+const dir="output/052/"
 const browser=await chromium.launch({channel:"chromium"})
 try{
  const p=await browser.newPage({viewport:{width:1280,height:720}})

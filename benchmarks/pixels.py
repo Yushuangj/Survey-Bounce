@@ -1,7 +1,7 @@
 from PIL import Image,ImageChops
 from pathlib import Path
 import json
-root=Path('output/051/measure')
+root=Path('output/052/measure')
 result={}
 for p in root.glob('visual*old.png'):
  a=Image.open(p).convert('RGB')

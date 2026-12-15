@@ -1,3 +1,7 @@
+import { lamps, lightGround, sky } from "./Lighting";
+import { style } from "./look";
+import { surface } from "./terrain";
+import { ranger } from "./Ranger";
 import { actor, draw } from "./actors";
 import { whirlwind } from "./whirlwind";
 import { drawTerrain, drawForeground } from "./terrain";
@@ -86,7 +90,19 @@ export function paint(
     c.translate(k * Math.sin(t * 0.19), k * Math.cos(t * 0.23));
   }
   gpu?.camera(c);
+  const lights = lamps(
+    r.p,
+    r.skill.isUltimateActive,
+    r.spin,
+    r.dash,
+    r.disc.isMoving ? r.disc.position : null,
+  );
+  for (const e of r.enemies)
+    if (e.kind === "boss")
+      lights.push({ x: e.x, y: e.y, radius: 250, power: 0.53 });
+  lightGround(batch, v, t, lights);
   drawTerrain(c, v, t, r.p, batch);
+  sky(c, v, t, r.stage, lights, !!batch);
   const on = (p: Vec2) =>
     Math.abs(p.x - v.x - 640) < 775 && Math.abs(p.y - v.y - 360) < 490;
   const ring = (p: Vec2, d: number, color: string, width = 2, fill = false) => {
@@ -204,7 +220,7 @@ export function paint(
           : 248;
     const key =
       e.type === "spin"
-        ? "back" + e.age + !!e.boosted
+        ? "back" + style.particles + "/" + e.age + !!e.boosted
         : trail
           ? e.type + e.age + !!e.boosted
           : "";
@@ -229,8 +245,31 @@ export function paint(
           break;
         }
         case "echo":
-          c.globalAlpha = 0.36 * (1 - e.age / 155);
-          actor(c, "player", e.x, e.y, e.angle, "dash", t);
+          c.globalAlpha = 0.22 * (1 - e.age / 155);
+          if (style.echo)
+            ranger(
+              c,
+              r,
+              {
+                ...e,
+                id: -1,
+                pose: "dash",
+                progress: 0,
+                facing: aim,
+                walk: r.move,
+                ult: r.skill.isUltimateActive,
+                disc: true,
+                dashMs: 60,
+                spinMs: 0,
+                catchAngle: 0,
+                throwAngle: 0,
+                recoil: 0,
+              },
+              t,
+              "",
+              0,
+              true,
+            );
           break;
         case "death":
           if (e.kind) actor(c, e.kind, e.x, e.y, e.angle, "death", e.age);
@@ -388,129 +427,104 @@ export function paint(
       );
     }
   }
-  local(
-    r.p.x,
-    r.p.y,
-    r.skill.isUltimateActive ||
-      r.windup ||
-      r.hurtTime ||
-      r.actionTime ||
-      r.status === "defeat" ||
-      r.spin
-      ? 248
-      : 112,
-    "",
-    () => {
-      c.save();
-      if (
-        r.status === "play" &&
-        r.health.isInvulnerable(t) &&
-        flash &&
-        !r.hurtTime
-      )
-        c.globalAlpha = 0.75 + 0.22 * Math.sin(t * 0.036);
-      if (r.skill.isUltimateActive) {
-        c.shadowColor = gold;
-        c.shadowBlur = 15;
-        ring(r.p, 38 + 3 * Math.sin(t * 0.018), gold, 3, true);
-        for (let i = 0; i < 8; i++)
-          ring(step(r.p, (i * tau) / 8 + t * 0.007, 45), 1, "#fff69c", 3);
-      }
-      const injured = r.hurtTime > 0;
-      const pose =
-        r.status === "defeat"
-          ? "death"
-          : r.spin
-            ? "spin"
-            : r.dash
-              ? "dash"
-              : injured
-                ? "hurt"
-                : r.windup
-                  ? "draw"
-                  : r.actionTime
-                    ? r.action
-                    : r.move.x || r.move.y
-                      ? "run"
-                      : "idle";
-      const progress =
-        pose === "hurt"
-          ? 1 - r.hurtTime / 250
-          : pose === "draw"
-            ? 1 - r.windup / 70
-            : pose === "throw"
-              ? 1 - r.actionTime / 230
-              : pose === "catch"
-                ? 1 - r.actionTime / 115
-                : 0;
-      const face = r.dash
-        ? r.dashAngle
-        : pose === "hurt"
-          ? r.recoilAngle + Math.PI
+  local(r.p.x, r.p.y, 248, "", () => {
+    c.save();
+    if (
+      r.status === "play" &&
+      r.health.isInvulnerable(t) &&
+      flash &&
+      !r.hurtTime
+    )
+      c.globalAlpha = 0.75 + 0.22 * Math.sin(t * 0.036);
+    if (r.skill.isUltimateActive) {
+      c.shadowColor = gold;
+      c.shadowBlur = style.bloom ? 10 : 0;
+      ring(r.p, 38 + 3 * Math.sin(t * 0.018), gold, 3, true);
+      for (let i = 0; i < 8; i++)
+        ring(step(r.p, (i * tau) / 8 + t * 0.007, 45), 1, "#fff69c", 3);
+    }
+    const injured = r.hurtTime > 0;
+    const pose =
+      r.status === "defeat"
+        ? "death"
+        : r.spin
+          ? "spin"
+          : r.dash
+            ? "dash"
+            : injured
+              ? "hurt"
+              : r.windup
+                ? "draw"
+                : r.actionTime
+                  ? r.action
+                  : r.move.x || r.move.y
+                    ? "run"
+                    : "idle";
+    const progress =
+      pose === "hurt"
+        ? 1 - r.hurtTime / 250
+        : pose === "draw"
+          ? 1 - r.windup / 70
           : pose === "throw"
-            ? r.throwAngle
-            : aim;
-      if (pose === "draw") {
-        // Wind the same silhouette behind the shoulder, then let the live disc take over.
-        const arc = face - Math.PI * (0.48 + progress * 0.33);
-        const grip = step(r.p, arc, 18 + 18 * Math.sin(progress * Math.PI));
-        c.save();
-        c.translate(grip.x, grip.y);
-        const scale = 0.55 + 0.45 * progress;
-        c.scale(scale, scale);
-        c.globalAlpha *= Math.sin(progress * Math.PI) * 0.85;
-        actor(
-          c,
-          "disc",
-          0,
-          0,
-          face + 1.6 * (1 - progress),
-          r.skill.isUltimateActive ? "drawBurst" : "draw",
-          t,
-        );
-        c.restore();
+            ? 1 - r.actionTime / 230
+            : pose === "catch"
+              ? 1 - r.actionTime / 115
+              : 0;
+    const face = r.dash
+      ? r.dashAngle
+      : pose === "hurt"
+        ? r.recoilAngle + Math.PI
+        : pose === "throw"
+          ? r.throwAngle
+          : aim;
+    if (pose === "throw" && progress < 0.6) {
+      c.save();
+      c.translate(r.p.x, r.p.y);
+      c.rotate(face);
+      c.globalAlpha *= 1 - progress / 0.6;
+      const end = -0.4 + progress * 3;
+      for (const radius of [40, 48, 51]) {
+        c.beginPath();
+        c.arc(0, 0, radius, end - 1.8, end);
+        c.strokeStyle = radius === 48 ? "#fffcea" : "#80f7ff";
+        c.lineWidth = radius === 48 ? 4 : 1.5;
+        c.stroke();
       }
-      if (pose === "throw" && progress < 0.6) {
-        c.save();
-        c.translate(r.p.x, r.p.y);
-        c.rotate(face);
-        c.globalAlpha *= 1 - progress / 0.6;
-        const end = -0.4 + progress * 3;
-        for (const radius of [40, 48, 51]) {
-          c.beginPath();
-          c.arc(0, 0, radius, end - 1.8, end);
-          c.strokeStyle = radius === 48 ? "#fffcea" : "#80f7ff";
-          c.lineWidth = radius === 48 ? 4 : 1.5;
-          c.stroke();
-        }
-        c.restore();
-      }
-      if (pose === "hurt" && flash && r.hurtTime > 200) {
-        lit.clearRect(0, 0, 240, 240);
-        actor(lit, "player", 120, 120, face, pose, t, progress);
-        lit.globalCompositeOperation = "source-atop";
-        lit.fillStyle = "#fff7eacc";
-        lit.fillRect(0, 0, 240, 240);
-        lit.globalCompositeOperation = "source-over";
-        c.drawImage(flashCanvas, r.p.x - 120, r.p.y - 120);
-      } else
-        actor(
-          c,
-          "player",
-          r.p.x,
-          r.p.y,
-          face,
-          pose,
-          r.status === "defeat" ? death : t,
-          progress,
-        );
       c.restore();
-    },
-  );
+    }
+    ranger(
+      c,
+      r,
+      {
+        ...r.p,
+        id: 0,
+        pose,
+        progress,
+        facing: aim,
+        angle: face,
+        walk: r.move,
+        ult: r.skill.isUltimateActive,
+        disc: r.disc.isMoving,
+        dashMs: r.dash,
+        spinMs: r.spin,
+        catchAngle: r.disc.catchAngle,
+        throwAngle: r.throwAngle,
+        recoil: r.recoilAngle,
+      },
+      t,
+      surface(r.p.x, r.p.y),
+      death,
+    );
+    c.restore();
+  });
   for (const e of r.effects)
     if (e.type === "spin")
-      local(e.x, e.y, 480, "wind" + e.age + !!e.boosted, () =>
-        whirlwind(c, e.x, e.y, e.age, !!e.boosted, true),
+      local(
+        e.x,
+        e.y,
+        480,
+        "wind" + style.particles + "/" + e.age + !!e.boosted,
+        () => whirlwind(c, e.x, e.y, e.age, !!e.boosted, true),
       );
   if (r.disc.isMoving) {
     const d = r.disc.position;

@@ -432,3 +432,52 @@ dd {
 .arena button:disabled {
   opacity: 0.55;
 }
+.gale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35cqw 1cqw;
+  padding: 0.6cqw 0.3cqw;
+  font-size: 1.05cqw;
+  color: #ffe6b8;
+  border-block: 1px solid #ffffff22;
+}
+.gale label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35cqw;
+  white-space: nowrap;
+}
+.gale select {
+  background: #143b48;
+  color: #ffde97;
+  font: inherit;
+  border: 1px solid #dba95e;
+  border-radius: 0.35cqw;
+}
+.gale input[type="range"] {
+  width: 6cqw;
+  margin: 0;
+  accent-color: #73e4cc;
+  padding: 0;
+}
+.gale input[type="checkbox"] {
+  width: 1.15cqw;
+  height: 1.15cqw;
+  padding: 0;
+  accent-color: #ffcb61;
+  margin: 0;
+}
+.dialog:has(.gale) {
+  width: 36cqw;
+  max-height: 54cqw;
+  overflow: auto;
+  padding: 1cqw 2cqw;
+}
+.dialog:has(.gale) .options div {
+  padding: 0.24cqw 0;
+}
+.dialog:has(.gale) .location {
+  display: none;
+}
