@@ -1,6 +1,7 @@
 const { chromium } = require("@playwright/test");
 const { pathToFileURL } = require("node:url");
 (async () => {
+  const canvas = process.argv.includes("--canvas");
   const b = await chromium.launch({ channel: "chromium" });
   try {
     for (const width of [1280, 1920]) {
@@ -14,10 +15,14 @@ const { pathToFileURL } = require("node:url");
         if (r.url().startsWith("http")) errors.push(r.url());
       });
       await p.goto(
-        pathToFileURL("output/052/Survey-Bounce-WebGL.html").href,
+        pathToFileURL(
+          canvas
+            ? "output/06/Survey-Bounce.html"
+            : "output/06/Survey-Bounce-WebGL.html",
+        ).href,
       );
       await p.waitForTimeout(500);
-      await p.screenshot({ path: "output/052/title-" + width + ".png" });
+      await p.screenshot({ path: "output/06/title-" + width + ".png" });
       await p.locator("[data-action=start]").click({ timeout: 2500 });
       await p.waitForTimeout(400);
       const top = await p
@@ -26,10 +31,10 @@ const { pathToFileURL } = require("node:url");
           el.dataset.backend,
           el.getContext("2d").getContextAttributes().alpha,
         ]);
-      if (top[0] !== "webgl2" || !top[1])
+      if (canvas ? top[0] !== "canvas" : top[0] !== "webgl2" || !top[1])
         throw Error("Missing GL or opaque foreground");
       const pixels = await p.screenshot({
-        path: "output/052/scene-" + width + ".png",
+        path: "output/06/scene-" + width + ".png",
       });
       const covered = await p.evaluate(async (bytes) => {
         const img = await createImageBitmap(
@@ -47,7 +52,7 @@ const { pathToFileURL } = require("node:url");
       await p.waitForTimeout(235);
       await p.keyboard.press("f");
       await p.waitForTimeout(120);
-      await p.screenshot({ path: "output/052/wind-" + width + ".png" });
+      await p.screenshot({ path: "output/06/wind-" + width + ".png" });
       await p.keyboard.press("Escape");
       for (const k of ["flash", "shake", "volume-", "music-", "ambience-"])
         await p.locator('[data-action="' + k + '"]').click({ timeout: 2500 });
@@ -97,6 +102,26 @@ const { pathToFileURL } = require("node:url");
           };
         }),
       );
+      const device = await p.evaluate(() => {
+        const layer = Array.from(document.querySelectorAll("canvas")).find(
+          (x) => x.getContext("webgl2"),
+        );
+        const gl = layer?.getContext("webgl2");
+        const info = gl?.getExtension("WEBGL_debug_renderer_info");
+        return info && gl
+          ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL)
+          : "unmeasured";
+      });
+      console.log("backend", top[0], device);
+      await p.keyboard.press("q");
+      await p.waitForTimeout(250);
+      if (!(await p.innerText("#weapon")).includes("长枪"))
+        throw Error("Weapon switch unavailable");
+      await p.mouse.click(width * 0.74, width * 0.28);
+      await p.waitForTimeout(105);
+      await p.screenshot({
+        path: "output/06/" + top[0] + "-" + width + "-offline.png",
+      });
       if (
         errors.length ||
         (await p.locator("#game-status").textContent()) !== "playing"

@@ -1,7 +1,7 @@
 import { guide } from "../pilot";
 import { expect, test } from "@playwright/test";
-test("surveys five areas using only keyboard and mouse", async ({ page }) => {
-  test.setTimeout(540000);
+test("surveys nine areas using only keyboard and mouse", async ({ page }) => {
+  test.setTimeout(900000);
   const keys = new Set<string>();
   const setKeys = async (next: string[]) => {
     for (const key of keys)
@@ -34,14 +34,14 @@ test("surveys five areas using only keyboard and mouse", async ({ page }) => {
   let failures = 0,
     prev = "",
     ultimate = false;
-  for (let i = 0; i < 5000; i++) {
+  for (let i = 0; i < 9000; i++) {
     if (fast) await page.clock.fastForward(96);
     else await page.waitForTimeout(86);
     const s = await page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
     if (s.mode === "victory") {
       await setKeys([]);
       console.log("victory", s.elapsed, s.throws, s.returns, s.taken);
-      expect(seen.size).toBe(5);
+      expect(seen.size).toBe(9);
       expect(ultimate).toBe(true);
       expect(s.returns).toBeGreaterThan(0);
       await page.keyboard.press("r");
@@ -65,13 +65,14 @@ test("surveys five areas using only keyboard and mouse", async ({ page }) => {
       seen.add(s.stage);
       await page.screenshot({
         path:
-          "output/052/" +
+          "output/06/" +
           (process.env.GL_RUN ? "gl-" : "") +
           "area-" +
           s.stage +
           ".png",
       });
     }
+    if (s.gate) await page.keyboard.press("e");
     const a = guide(s);
     await setKeys(a.keys);
     if (a.ult) await page.keyboard.press("Space");

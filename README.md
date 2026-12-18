@@ -1,20 +1,22 @@
 # 回旋勘测 · Survey Bounce
 
-[![Build and test](https://github.com/Yushuangj/Survey-Bounce/actions/workflows/verify.yml/badge.svg)](https://github.com/Yushuangj/Survey-Bounce/actions/workflows/verify.yml) · **0.5.2** · [English](#english) · [工程档案](docs/INDEX.md)
+[![Build and test](https://github.com/Yushuangj/Survey-Bounce/actions/workflows/verify.yml/badge.svg)](https://github.com/Yushuangj/Survey-Bounce/actions/workflows/verify.yml) · **0.6.0** · [风暴群岛](docs/STORM_06.md) · [English](#english) · [工程档案](docs/INDEX.md)
 
 一款用键鼠操作的俯视角动作游戏。投出四刃后横移，让回程再穿过敌群。也可以在飞刃越过岩壁时按 F，瞬移到另一侧，打出旋风斩。
 
 ![晨曦营地的旋风斩 · Campaign](docs/media/wind-1280.png)
 
-**单人冒险**从晨曦营地一路走到熔火神殿，完成五区遭遇战并挑战岩兽。**双人竞技**在双生遗迹展开五分钟的 1v1vE。玩家可以争夺野怪、升级能力，或在中央首领出现时伏击对手。
+**单人冒险**从晨曦营地一路走到熔火神殿，击败岩兽后靠近中央传送门按 E，进入风暴群岛挑战雷翼巨隼。两章共九区，单机可随时在四刃与长枪间切换。**双人竞技**在双生遗迹展开五分钟的 1v1vE。玩家可以争夺野怪、升级能力，或在中央首领出现时伏击对手。
 
 ![双生遗迹 · Arena](docs/media/arena.jpg)
 
 | 按键 / Input | 功能 / Action |
 |---|---|
 | WASD · 鼠标 / Mouse | 移动与瞄准 / Move and aim |
-| 左键 / Left click | 投掷并自动折返 / Throw and auto-return |
-| F | 瞬移到自己的飞刃并旋击 / Blink to your blade and spin |
+| 左键 / Left click | 投刃或枪刺 / Throw or thrust |
+| Q | 单机换武 / Swap weapons in adventure |
+| F | 瞬移旋击或正面格挡反刺 / Blink slash or frontal parry |
+| E / X | 传送门前进入群岛或结束本章 / Enter the islands or finish chapter one |
 | Shift | 闪避 / Dodge |
 | Space | 爆发、回血并刷新 F / Burst, heal and reset F |
 | 1–4 | 竞技强化 / Arena upgrades |
@@ -41,8 +43,8 @@ pnpm host:build
 pnpm host
 ~~~
 
-- 构建后直接打开 output/052/Survey-Bounce-WebGL.html 或兼容版 Survey-Bounce.html，单机无需联网。构建产物不随 Git 检出。
-- 联机访问 http://127.0.0.1:8787/#arena ，创建房间。默认只监听本机。局域网请改用 node output/052/host/server.cjs --lan 启动，同网朋友使用房主的局域网 IP 和六位房间码。停止服务按 Ctrl+C。详见[联机说明](docs/NETWORKING.md)。
+- 构建后直接打开 output/06/Survey-Bounce-WebGL.html 或兼容版 Survey-Bounce.html，单机无需联网。构建产物不随 Git 检出。
+- 联机访问 http://127.0.0.1:8787/#arena ，创建房间。默认只监听本机。局域网请改用 node output/06/host/server.cjs --lan 启动，同网朋友使用房主的局域网 IP 和六位房间码。停止服务按 Ctrl+C。详见[联机说明](docs/NETWORKING.md)。
 - 浏览器回归需先运行 pnpm exec playwright install chromium，再运行 pnpm e2e。双端测试运行 node tools/duel.mjs。
 
 ## 工程与路线
@@ -57,9 +59,9 @@ Phaser 4 管理场景。TypeScript 战斗核心以 5 ms 固定步长运行。单
 
 ## English
 
-Survey Bounce is a top-down action game about controlling the return path of a spinning blade. Run into a throw to extend its reach, then sidestep to hit enemies again. Explore five connected regions offline or race a friend for points in a five-minute PvPvE arena.
+Survey Bounce is a top-down action game about controlling the return path of a spinning blade. Run into a throw to extend its reach, then sidestep to hit enemies again. Switch to a spear mid-flight to parry, counter and charge. Explore nine regions across two chapters offline or race a friend for points in a five-minute PvPvE arena.
 
-Use the controls and setup commands above. After pnpm verify, open output/052/Survey-Bounce-WebGL.html offline. For multiplayer, build the host and run node output/052/host/server.cjs --lan on a trusted network. Open the arena URL above and share your LAN address and room code with a friend. The browser client needs no Node installation.
+Use the controls and setup commands above. After pnpm verify, open output/06/Survey-Bounce-WebGL.html offline. For multiplayer, build the host and run node output/06/host/server.cjs --lan on a trusted network. Open the arena URL above and share your LAN address and room code with a friend. The browser client needs no Node installation.
 
 Phaser manages scenes, while TypeScript runs a shared fixed-step simulation in the browser or on an authoritative Node.js WebSocket server. Rendering combines WebGL 2 and Canvas. Vitest covers game rules and Playwright covers browser flows. Planned milestones include more weapons, branching exploration, saves, team modes and a commercial release.
 

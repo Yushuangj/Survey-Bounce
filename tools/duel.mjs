@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import assert from "node:assert/strict";
 import { setTimeout as delay } from "node:timers/promises";
-const dir = "output/052/",
+const dir = "output/06/",
   host = dir + "host/";
 const server = spawn(
   process.platform === "win32" ? host + "node.exe" : process.execPath,

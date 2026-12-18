@@ -1,11 +1,12 @@
 import { it, expect } from "vitest";
 import { areas, landing } from "../../src/game/systems/EncounterDirector";
 import { bossDamage } from "../../src/game/core/RockBeast";
-it("has five checkpoints, enough energy before lair, one final beast", () => {
-  expect(areas).toHaveLength(5);
+it("has two chapters, enough energy before lair and two bosses", () => {
+  expect(areas).toHaveLength(9);
+  expect(areas[8]?.waves).toEqual(["B"]);
   expect(
     areas
-      .slice(0, -1)
+      .slice(0, 4)
       .flatMap((a) => a.waves)
       .join("").length * 3,
   ).toBeGreaterThan(25);

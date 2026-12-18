@@ -20,13 +20,16 @@ export class AbilityModel {
     this.energy.addActualDamage(amount);
   }
 
-  activateUltimate(): boolean {
+  endUltimate() {
+    this.ultimateTimeRemainingMs = 0;
+  }
+  activateUltimate(duration: number = GAMEPLAY.ultimate.durationMs): boolean {
     if (!this.energy.isReady || this.isUltimateActive) {
       return false;
     }
 
     this.energy.consumeAll();
-    this.ultimateTimeRemainingMs = GAMEPLAY.ultimate.durationMs;
+    this.ultimateTimeRemainingMs = duration;
 
     this.fCooldown.setRemaining(0);
 

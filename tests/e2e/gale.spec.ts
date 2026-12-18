@@ -15,5 +15,5 @@ test("visual settings and muted voice survive reload independently", async ({
   await expect(page.locator('[data-opt="light"]')).toHaveValue("0.8");
   await expect(page.locator('[data-opt="voice"]')).toHaveValue("0");
   await expect(level).toHaveValue("4");
-  await page.screenshot({ path: "output/052/options.jpg" });
+  await page.screenshot({ path: "output/06/options.jpg" });
 });

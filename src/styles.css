@@ -233,6 +233,7 @@ kbd {
     92% 54%
   );
 }
+#hearts .half {background:linear-gradient(90deg,#ff594d 50%,#415967 50%)}
 #hearts .full {
   background: radial-gradient(
     circle at 23% 23%,

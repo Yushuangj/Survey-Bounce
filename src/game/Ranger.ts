@@ -27,6 +27,8 @@ export type PresentationState = Vec2 & {
   walk: Vec2;
   progress: number;
   ult: number | boolean;
+  lance?: number;
+  brace?: boolean;
   disc: unknown;
   dashMs: number;
   spinMs: number;
@@ -129,6 +131,8 @@ export function ranger(
     catching = caught ? sin(PI * u) : 0;
   const twist = dash && d === 0 ? sin(a - p.facing) * pulse : 0;
   const lean =
+    (p.lance ?? 0) * 0.36 -
+    (p.brace ? 0.18 : 0) +
     twist * 0.33 +
     flip * (m.vx * 0.14 + (dash ? cos(a) * (0.23 + 0.32 * pulse) : 0)) +
     cut * 0.32 -
@@ -139,6 +143,8 @@ export function ranger(
   const rise =
     (dash ? 5 + pulse * (d === 1 ? 7 : 3) : 0) +
     m.brake * 3 +
+    (p.lance ?? 0) * 4 +
+    (p.brace ? 3 : 0) +
     wind * 3 +
     kneel * 11 -
     abs(beat) * 3 +
@@ -354,8 +360,17 @@ export function ranger(
   const teal = grad(-9, 20, "#64efd2", "#087786", "#103e59");
   function arm(s: number) {
     const aimY = Math.asin(sin(aim));
-    const extended = s === 1 && (draw || caught || toss || spin);
-    const f = draw ? u : caught ? 1 - u : toss ? 1 - min(1, u) : 1;
+    const extended = s === 1 && (draw || caught || toss || spin || !!p.lance);
+    const f =
+      p.lance || 0
+        ? p.lance!
+        : draw
+          ? u
+          : caught
+            ? 1 - u
+            : toss
+              ? 1 - min(1, u)
+              : 1;
     const b = aimY + (toss ? -0.3 + 1.1 * u : draw ? -0.8 * (1 - u) : 0);
     const hx = extended
       ? 9 + f * (26 * cos(b) - 9)

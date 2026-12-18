@@ -1,3 +1,5 @@
+import { Tactics } from "./Tactics";
+import { Falcon } from "./Falcon";
 import type { Vec2 } from "../types";
 import { EnemyBrain } from "./EnemyBrain";
 import { RockBeast } from "./RockBeast";
@@ -14,6 +16,9 @@ export const step = (p: Vec2, angle: number, d: number) => ({
 });
 export const timer = (n: number, dt: number) => Math.max(0, n - dt);
 export class Enemy {
+  ai = new Tactics();
+  falcon?: Falcon;
+  role = "";
   home?: Vec2;
   slow = 0;
   flash = 0;
@@ -79,7 +84,18 @@ export class Enemy {
     this.attack = timer(this.attack, dt);
     this.cool = timer(this.cool, dt);
     const d = dist(this, run.p);
-    if (this.kind === "practice") return;
+    if (this.hp <= 0 || this.kind === "practice") return;
+    if (run.mode === "adventure" && run.stage >= 2) {
+      if (this.role === "F") {
+        this.falcon ??= new Falcon();
+        this.falcon.update(this, run, dt);
+        return;
+      }
+      if (!this.boss) {
+        this.ai.update(this, run, dt);
+        return;
+      }
+    }
     if (
       this.home &&
       (d > 390 || dist(this, this.home) > 490 || dist(run.p, this.home) > 510)
@@ -104,10 +120,10 @@ export class Enemy {
       if (cue === "attack") run.sound("slam");
       if (b.state === "charge") {
         this.travel(run, dt, 1040);
-        if (dist(this, run.p) < 74) run.hurt(this);
+        if (dist(this, run.p) < 74) run.hurt(this, 1, true);
       }
       if (b.state === "quake" && Math.abs(d - (450 - b.time) * 0.56) < 24)
-        run.hurt(this);
+        run.hurt(this, 1, true);
       if (b.state === "track" && d > 215) this.travel(run, dt, 88);
       return;
     }
@@ -130,7 +146,7 @@ export class Enemy {
       );
     }
   }
-  private travel(run: Run, dt: number, speed: number) {
+  travel(run: Run, dt: number, speed: number) {
     this.speed = speed;
     const dir = this.angle;
     const next = step(this, dir, (dt * speed) / 1000);

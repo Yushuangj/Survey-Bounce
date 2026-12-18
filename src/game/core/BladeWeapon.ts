@@ -76,8 +76,10 @@ export class BladeWeapon extends BoomerangModel implements Weapon {
       }
       if (this.phase === "ready") {
         this.catchAngle = bearing(r.p, prev);
-        r.action = "catch";
-        r.actionTime = 115;
+        if (!r.spear.held) {
+          r.action = "catch";
+          r.actionTime = 115;
+        }
         r.effect(r.p, "catch", 0);
         r.sound("catch");
       }
@@ -105,6 +107,7 @@ export class BladeWeapon extends BoomerangModel implements Weapon {
     if (!this.windup) return;
     if (r.dashRequest && r.skill.canDash()) {
       this.cancelThrow();
+      r.spear.pending = 0;
       return;
     }
     this.bufferedSpin ||= r.spinRequest;

@@ -28,6 +28,7 @@ docs/PERFORMANCE_REPORT.md
 docs/PORTFOLIO.md
 docs/RELEASE_GUIDE.md
 docs/ROADMAP.md
+docs/STORM_06.md
 docs/TECHNICAL_DEBT.md
 docs/TEST_REPORT.md
 docs/TRACKED.txt
@@ -68,6 +69,7 @@ src/arena/render.ts
 src/arena/simulation.ts
 src/game/Lighting.ts
 src/game/Ranger.ts
+src/game/StormArt.ts
 src/game/TileBatch.ts
 src/game/WorldRenderer.ts
 src/game/actors.ts
@@ -80,9 +82,12 @@ src/game/core/Cooldown.ts
 src/game/core/Encounter.ts
 src/game/core/EnemyBrain.ts
 src/game/core/EnergyMeter.ts
+src/game/core/Falcon.ts
 src/game/core/PlayerHealth.ts
 src/game/core/RockBeast.ts
 src/game/core/Run.ts
+src/game/core/Spear.ts
+src/game/core/Tactics.ts
 src/game/core/control.ts
 src/game/dawn.png
 src/game/dawn04.png
@@ -120,6 +125,7 @@ tests/core/flow.test.ts
 tests/core/gale.test.ts
 tests/core/gameplay-config.test.ts
 tests/core/player-health.test.ts
+tests/core/storm.test.ts
 tests/core/technique.test.ts
 tests/e2e/backend.spec.ts
 tests/e2e/core-combat.spec.ts
@@ -128,8 +134,11 @@ tests/e2e/full-level.spec.ts
 tests/e2e/gale.spec.ts
 tests/e2e/game.spec.ts
 tests/e2e/result-flow.spec.ts
+tests/e2e/storm.spec.ts
 tests/e2e/visual-smoke.spec.ts
 tests/pilot.ts
+tools/adventure06.mjs
+tools/adventure06.ts
 tools/build_asset_atlas.py
 tools/check-audio.mjs
 tools/check-portable.cjs

@@ -201,6 +201,8 @@ export class AudioController {
         grass: 123,
         cloth: 85,
         metal: 2200,
+        bronze: 1280,
+        shaft: 325,
       };
       const hz = pitch[key] ?? 220;
       for (let i = 0; i < a.length; i++) {
@@ -249,6 +251,18 @@ export class AudioController {
     st.pan.value = pan;
     src.connect(g).connect(st).connect(this.buses.effects);
     src.start();
+  }
+  spear(name: "thrust" | "parry" | "rush") {
+    if (name === "parry") {
+      this.accent("metal", 0.43, 0);
+      this.accent("bronze", 0.31, 0);
+      this.effect("break", 0, 0.52);
+    } else {
+      const rush = name === "rush";
+      this.accent("cloth", rush ? 0.22 : 0.46, 0);
+      this.accent("shaft", rush ? 0.15 : 0.24, 0);
+      this.effect("turn", 0, rush ? 0.32 : 0.64);
+    }
   }
   play(name: SoundName, pan = 0, level = 1) {
     if (!Object.hasOwn(levels, name) || !level) return;

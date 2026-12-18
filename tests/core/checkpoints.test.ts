@@ -62,5 +62,9 @@ it("allows an ordinary frontal throw to finish a stunned boss without a back hit
   expect(run.returns).toBe(0);
   expect(run.transition).toBeGreaterThan(0);
   run.advance(1800);
+  expect(run.status).toBe("play");
+  expect(run.gate).toBe(true);
+  run.p = { ...run.portal };
+  run.cross(true);
   expect(run.status).toBe("victory");
 });

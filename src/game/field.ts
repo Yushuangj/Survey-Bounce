@@ -1,3 +1,4 @@
+import { lance, creature, storm } from "./StormArt";
 import { lamps, lightGround, sky } from "./Lighting";
 import { style } from "./look";
 import { surface } from "./terrain";
@@ -129,15 +130,16 @@ export function paint(
     c.stroke();
     if (dot) c.setLineDash([]);
   };
+  storm(c, r);
   const aim = bearing(r.p, r.aim);
   if (r.disc.isMoving) {
     const pos = r.disc.position;
-    if (r.skill.canUseF()) {
+    if (!r.spear.held && r.skill.canUseF()) {
       const dest = r.blinkTarget();
       ring(dest, 45, "#fffbe0", 2);
       if (dist(pos, dest) > 15) line(pos, dest, gold, 2, true);
     }
-  } else if (!r.spin) {
+  } else if (!r.spin && !r.spear.held) {
     line(step(r.p, aim, 42), step(r.p, aim, 132), ink + "74", 4, true);
     line(step(r.p, aim, 42), step(r.p, aim, 132), "#fff6b9", 2, true);
   }
@@ -173,6 +175,41 @@ export function paint(
   }
   for (const e of r.enemies) {
     const b = e.boss;
+    const f = e.falcon;
+    if (e.ai.mark || f?.marks.length) {
+      for (const m of e.ai.mark
+        ? [{ ...e.ai.mark, delay: e.windup }]
+        : f!.marks) {
+        ring(m, e.ai.mark ? 81 : 90, red, 4, true);
+        ring(m, Math.max(2, m.delay * 0.08), gold, 3);
+      }
+      continue;
+    }
+    if (f && b?.state === "warn" && f.move !== "dive") {
+      const angle = Math.acos(-0.35);
+      c.save();
+      c.beginPath();
+      c.moveTo(e.x, e.y);
+      c.arc(
+        e.x,
+        e.y,
+        f.move === "claw" ? 180 : 240,
+        e.angle - angle,
+        e.angle + angle,
+      );
+      c.closePath();
+      c.fillStyle = "#ff493046";
+      c.fill();
+      c.strokeStyle = red;
+      c.lineWidth = 3;
+      c.stroke();
+      c.restore();
+      continue;
+    }
+    if (e.role === "H" && e.windup) {
+      line(e, step(e, e.angle, 185), "#ff492d88", 38);
+      continue;
+    }
     if (b?.state === "quake") ring(e, (450 - b.time) * 0.56, "#ffc156", 14);
     if (b?.state === "warn") {
       if (b.pulse) ring(e, 276, red, 4, true);
@@ -339,6 +376,7 @@ export function paint(
                 : e.speed
                   ? "run"
                   : "idle";
+    const custom = ["S", "H", "C", "L", "F"].includes(e.role);
     if (gpu?.sprites) {
       const period = action === "run" ? 55 * Math.PI * 2 : 1200;
       const frame = Math.floor(
@@ -351,7 +389,9 @@ export function paint(
         ? Math.sign(direction) * 12 - direction
         : direction;
       const key =
-        b || e.flash ? "" : [e.kind, action, canonical, frame].join("/");
+        custom || b || e.flash
+          ? ""
+          : [e.kind, action, canonical, frame].join("/");
       gpu.stamp(
         e.x,
         e.y,
@@ -399,6 +439,7 @@ export function paint(
     drawEnemy(c);
     c.restore();
     function drawEnemy(c: CanvasRenderingContext2D) {
+      if (custom) return creature(c, e);
       const heat = !b
         ? 0
         : b.state === "warn"
@@ -470,13 +511,16 @@ export function paint(
             : pose === "catch"
               ? 1 - r.actionTime / 115
               : 0;
-    const face = r.dash
-      ? r.dashAngle
-      : pose === "hurt"
-        ? r.recoilAngle + Math.PI
-        : pose === "throw"
-          ? r.throwAngle
-          : aim;
+    const face =
+      r.spear.busy || r.spear.rushing
+        ? r.spear.angle
+        : r.dash
+          ? r.dashAngle
+          : pose === "hurt"
+            ? r.recoilAngle + Math.PI
+            : pose === "throw"
+              ? r.throwAngle
+              : aim;
     if (pose === "throw" && progress < 0.6) {
       c.save();
       c.translate(r.p.x, r.p.y);
@@ -504,6 +548,8 @@ export function paint(
         angle: face,
         walk: r.move,
         ult: r.skill.isUltimateActive,
+        lance: r.spear.extension,
+        brace: !!r.spear.guard,
         disc: r.disc.isMoving,
         dashMs: r.dash,
         spinMs: r.spin,
@@ -517,6 +563,7 @@ export function paint(
     );
     c.restore();
   });
+  if (r.spear.held) local(r.p.x, r.p.y, 480, "", () => lance(c, r));
   for (const e of r.effects)
     if (e.type === "spin")
       local(
@@ -537,7 +584,7 @@ export function paint(
         d.x,
         d.y,
         r.throwAngle,
-        r.skill.isUltimateActive ? "burst" : "spin",
+        r.skill.isUltimateActive && !r.spear.rushing ? "burst" : "spin",
         t,
       );
       c.restore();
@@ -583,7 +630,7 @@ export function paint(
       Math.abs(target.x - v.x - 640) > 590 ||
       Math.abs(target.y - v.y - 360) > 285) &&
     dist(target, r.p) > 90 &&
-    !(r.cleared && r.area.boss)
+    !(r.cleared && r.stage === 8)
   ) {
     const a = bearing(r.p, target),
       m = step(r.p, a, 102 + 6 * Math.sin(t * 0.004));

@@ -1,0 +1,34 @@
+import { test, expect } from "@playwright/test";
+for (const mode of ["canvas", "gl"])
+  test("dual weapons and wind bridge " + mode, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/?test=1&render=" + mode);
+    await page.waitForFunction(() => !!window.__GAME_DEBUG__);
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 500));
+    await page.evaluate(() => window.__GAME_DEBUG__!.training(5));
+    await page.clock.runFor(80);
+    await page.mouse.click(1180, 360);
+    await page.clock.runFor(130);
+    await page.keyboard.press("q");
+    await page.mouse.click(1180, 360);
+    await page.clock.runFor(105);
+    const snap = () => page.evaluate(() => window.__GAME_DEBUG__!.snapshot());
+    expect((await snap()).weapon).toBe("spear");
+    expect((await snap()).boomerangPhase).toBe("outbound");
+    await page.screenshot({ path: "output/06/" + mode + "-spear.png" });
+    await page.clock.runFor(420);
+    await page.keyboard.press("f");
+    await page.clock.runFor(70);
+    expect((await snap()).spear.guard).toBeGreaterThan(0);
+    await page.clock.runFor(350);
+    await page.keyboard.press("Space");
+    await page.clock.runFor(435);
+    expect((await snap()).spear.strikes).toBe(3);
+    await page.screenshot({ path: "output/06/" + mode + "-rush.png" });
+    await page.keyboard.press("Shift");
+    await page.clock.runFor(32);
+    expect((await snap()).ultimateRemainingMs).toBe(0);
+    expect(errors).toEqual([]);
+  });

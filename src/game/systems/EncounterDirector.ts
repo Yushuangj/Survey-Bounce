@@ -1,4 +1,4 @@
-import { nodes, rocks, type Rock } from "../world";
+import { detour, nodes, rocks, type Rock } from "../world";
 import type { Vec2 } from "../types";
 export type { Rock };
 const regions = [
@@ -22,19 +22,44 @@ const regions = [
     name: "遗迹矿谷",
     start: 10,
     end: 13,
-    roads: ["R", "MR"],
-    waves: ["MRR", "MMMR", "MMRR", "RMMRM"],
+    roads: ["H", "MRH"],
+    waves: ["HMM", "MMMR", "MMRRH", "RMMRMH"],
     hp: 12,
   },
   {
     name: "幽光水境",
     start: 15,
     end: 18,
-    roads: ["MR", "RMM"],
-    waves: ["MMRR", "RMMMR", "MMMRRR", "MRMRM"],
+    roads: ["SM", "RMHH"],
+    waves: ["SMMR", "RMMHR", "MMHRRS", "MRHRMS"],
     hp: 13,
   },
   { name: "熔火神殿", start: 20, end: 22, roads: [], waves: ["B"], hp: 235 },
+  {
+    name: "云帆渡口",
+    start: 23,
+    end: 26,
+    roads: ["HM", "CMH"],
+    waves: ["HMMR", "CMMHS", "MMRHSC"],
+    hp: 11,
+  },
+  {
+    name: "断翼回廊",
+    start: 28,
+    end: 31,
+    roads: ["SMH", "CRM"],
+    waves: ["SMMHC", "HHRMMS", "SCMRHMM"],
+    hp: 12,
+  },
+  {
+    name: "鸣雷庭院",
+    start: 33,
+    end: 36,
+    roads: ["LM", "CHMS"],
+    waves: ["LMMHR", "SMMHRC", "LSMHRMCH"],
+    hp: 13,
+  },
+  { name: "风眼圣坛", start: 38, end: 40, roads: [], waves: ["B"], hp: 185 },
 ];
 export const areas = regions.map((region, index) => ({
   ...region,
@@ -42,10 +67,10 @@ export const areas = regions.map((region, index) => ({
   next: index + 1 < regions.length ? index + 1 : null,
   boss: region.waves.includes("B"),
 }));
-export function route(p: Vec2, last = nodes.length - 1) {
+export function route(p: Vec2, last = p.x > 9000 ? nodes.length - 1 : 22) {
   let best = Infinity,
     progress = 0;
-  for (let i = 0; i < last; i++) {
+  for (let i = last >= 23 ? 23 : 0; i < last; i++) {
     const a = nodes[i]!,
       b = nodes[i + 1]!,
       dx = b.x - a.x,
@@ -74,12 +99,12 @@ export function landing(
   p: Vec2,
   obstacles: Rock[] = rocks,
   radius = 18,
-  last = nodes.length - 1,
+  last = p.x > 9000 ? nodes.length - 1 : 22,
 ) {
   let x = p.x,
     y = p.y,
     best = Infinity;
-  for (let i = 0; i < last; i++) {
+  for (let i = last >= 23 ? 23 : 0; i < last; i++) {
     const a = nodes[i]!,
       b = nodes[i + 1]!,
       dx = b.x - a.x,
@@ -103,6 +128,7 @@ export function landing(
       d = Math.hypot(vx, vy);
     const outer = d - (a.r + dr * u - radius);
     if (outer <= 0) {
+      best = 0;
       x = p.x;
       y = p.y;
       break;
@@ -111,6 +137,30 @@ export function landing(
       best = outer;
       x = p.x - (vx * outer) / d;
       y = p.y - (vy * outer) / d;
+    }
+  }
+  if (last >= 23) {
+    for (let i = 1; i < detour.length; i++) {
+      const a = detour[i - 1]!,
+        b = detour[i]!,
+        dx = b.x - a.x,
+        dy = b.y - a.y;
+      const u = Math.max(
+        0,
+        Math.min(
+          1,
+          ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy),
+        ),
+      );
+      const vx = p.x - a.x - dx * u,
+        vy = p.y - a.y - dy * u,
+        d = Math.hypot(vx, vy);
+      const excess = Math.max(0, d - a.r + radius);
+      if (excess < best && best > 0) {
+        best = excess;
+        x = p.x - (vx * excess) / (d || 1);
+        y = p.y - (vy * excess) / (d || 1);
+      }
     }
   }
   // The camp lodge sits on the northwestern edge of the meadow.
@@ -149,8 +199,8 @@ export function formation(stage: number, wave: number, player: Vec2) {
 export const kindOf = (code: string) =>
   code === "T"
     ? "practice"
-    : code === "M"
+    : "MHS".includes(code)
       ? "melee"
-      : code === "R"
+      : "RCL".includes(code)
         ? "ranged"
         : "boss";

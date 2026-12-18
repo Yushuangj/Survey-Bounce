@@ -1,6 +1,6 @@
 import { build } from "vite";
 import { cpSync, copyFileSync, mkdirSync, realpathSync } from "node:fs";
-const dir = "output/052/host";
+const dir = "output/06/host";
 mkdirSync(dir, { recursive: true });
 await build({
   configFile: false,
@@ -18,7 +18,7 @@ await build({
 });
 copyFileSync("node_modules/phaser/LICENSE.md", dir + "/PHASER-LICENSE.md");
 copyFileSync("src/game/systems/sounds/CREDITS.md", dir + "/AUDIO-CREDITS.md");
-copyFileSync("output/052/Survey-Bounce.html", dir + "/Survey-Bounce.html");
+copyFileSync("output/06/Survey-Bounce.html", dir + "/Survey-Bounce.html");
 cpSync(realpathSync("node_modules/ws"), dir + "/node_modules/ws", {
   recursive: true,
   dereference: true,

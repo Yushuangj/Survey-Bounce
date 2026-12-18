@@ -25,6 +25,9 @@ export function debugApi(
         assetMode: "painted",
         cameraX: camera.x,
         cameraY: camera.y,
+        weapon: r.spear.held ? "spear" : "blade",
+        spear: { ...r.spear },
+        gate: r.gate,
         goal: r.direction,
         cleared: r.cleared,
         progress: r.progress,
@@ -79,17 +82,32 @@ export function debugApi(
         blinkTarget: r.blinkTarget(),
         wait: r.wait,
         taken: r.taken,
-        targets: r.enemies.map(({ x, y, kind, hp, windup, home, boss }) => ({
-          x,
-          y,
-          kind,
-          hp,
-          windup,
-          optional: !!home,
-          state: boss?.state,
-        })),
+        targets: r.enemies.map(
+          ({ x, y, kind, hp, windup, home, boss, role, ai, falcon }) => ({
+            x,
+            y,
+            kind,
+            hp,
+            windup,
+            role,
+            tracking: ai.mode,
+            memory: ai.memory,
+            waypoint: ai.waypoint,
+            marks: falcon?.marks ?? (ai.mark ? [ai.mark] : []),
+            optional: !!home,
+            state: boss?.state,
+          }),
+        ),
         shots: r.shots.map((s) => ({ ...s })),
       };
+    },
+    training(stage: number) {
+      restart();
+      const r = current();
+      r.stage = stage;
+      r.retry();
+      r.skill.addActualDamage(25);
+      camera.follow(r.p, 1500);
     },
     defeatForTest() {
       current().health.tryDamage(3, current().clock);

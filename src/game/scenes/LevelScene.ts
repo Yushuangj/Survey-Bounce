@@ -26,10 +26,12 @@ export class LevelScene extends Phaser.Scene {
   private shake = style.shake;
   private flash = style.flash;
   private fresh() {
-    return new Run(
+    const r = new Run(
       () => rocks,
       (name) => this.audioFx.play(name),
     );
+    r.weaponSound = (name) => this.audioFx.spear(name);
+    return r;
   }
   create() {
     const canvas = this.game.canvas;
@@ -100,6 +102,9 @@ export class LevelScene extends Phaser.Scene {
           this.command(this.mode === "defeat" ? "retry" : "restart");
         if (this.mode !== "play") return;
         this.keys.add(e.code);
+        if (e.code === "KeyE" || e.code === "KeyX")
+          this.run.cross(e.code === "KeyX");
+        if (e.code === "KeyQ") this.run.spear.switch(this.run);
         if (e.code.startsWith("Shift")) this.run.dashRequest = true;
         if (e.code === "KeyF") this.run.spinRequest = true;
         if (e.code === "Space") this.run.ultRequest = true;
@@ -254,7 +259,12 @@ export class LevelScene extends Phaser.Scene {
       energy: r.skill.energy.value,
       ultimate: r.skill.ultimateRemainingMs,
       dash: r.skill.dashCooldown.remainingMs,
-      spin: r.skill.fCooldown.remainingMs,
+      spear: r.spear.held,
+      rushing: r.spear.rushing,
+      chapterMs: r.chapterMs,
+      attempts: r.attempts,
+      other: r.spear.held ? r.skill.fCooldown.remainingMs : r.spear.cooldown,
+      spin: r.spear.held ? r.spear.cooldown : r.skill.fCooldown.remainingMs,
       elapsed: r.elapsed,
       combo: r.combo,
       best: r.best,

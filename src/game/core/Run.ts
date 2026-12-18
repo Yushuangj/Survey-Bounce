@@ -1,3 +1,4 @@
+import { Spear, blocked } from "./Spear";
 import { control } from "./control";
 import { AbilityModel } from "./AbilityModel";
 import { BladeWeapon, type Weapon } from "./BladeWeapon";
@@ -23,6 +24,7 @@ type SoundName = Exclude<
 
 type Effect = Vec2 & {
   type:
+    | "thunder"
     | "death"
     | "hit"
     | "double"
@@ -51,6 +53,9 @@ export type GameMode = "arena" | "adventure";
 export const tick = 5;
 export class Run implements GameSimulation {
   mode: GameMode = "adventure";
+  weaponSound: (name: "thrust" | "parry" | "rush") => void = () => {};
+  spear = new Spear();
+  nextAttack = 0;
   candidates = 0;
   p = { x: 300, y: 360 };
   aim = { x: 850, y: 360 };
@@ -112,7 +117,38 @@ export class Run implements GameSimulation {
   fighting = false;
   cleared = false;
   preview: ReturnType<typeof formation> = [];
+  get gate() {
+    return this.stage === 4 && this.cleared && !this.transition;
+  }
+  get portal() {
+    return nodes[22]!;
+  }
+  chapterMs = 0;
+  attempts = [0, 0];
+  cross(finish = false) {
+    if (!this.gate || this.status !== "play" || dist(this.p, this.portal) > 115)
+      return;
+    if (finish) {
+      this.status = "victory";
+      this.clearInput();
+      this.sound("victory");
+      return;
+    }
+    const held = this.spear.held,
+      cd = this.spear.cooldown,
+      f = this.skill.fCooldown.remainingMs,
+      d = this.skill.dashCooldown.remainingMs;
+    this.checkpointEnergy = this.skill.energy.value;
+    this.stage = 5;
+    this.enter();
+    this.spear.held = held;
+    this.spear.cooldown = cd;
+    this.skill.fCooldown.setRemaining(f);
+    this.skill.dashCooldown.setRemaining(d);
+    this.sound("ultimateStart");
+  }
   get limit() {
+    if (this.stage === 4) return 22;
     return this.cleared
       ? this.area.next === null
         ? this.area.end
@@ -123,6 +159,9 @@ export class Run implements GameSimulation {
     return route(this.p, this.limit);
   }
   get direction() {
+    if (this.stage === 5 && this.p.y > 530)
+      return { x: 11120, y: this.p.x > 10880 ? 390 : 690 };
+    if (this.gate) return this.portal;
     return this.fighting
       ? nodes[this.area.end]!
       : at(Math.min(this.limit, this.progress + 0.72));
@@ -138,6 +177,43 @@ export class Run implements GameSimulation {
     );
   }
   get tip() {
+    if (this.gate)
+      return dist(this.p, this.portal) > 115
+        ? "前往中央传送门"
+        : "E 进入群岛（单程） · X 结束本章";
+    if (this.stage === 8) {
+      const boss = this.enemies[0];
+      if (boss?.boss?.state === "stun") return "雷晶暴露 · 立即反击";
+      if (boss?.boss?.state === "warn") {
+        const move = boss.falcon?.move;
+        return move === "bolt"
+          ? "落雷不可挡 · 离开雷圈"
+          : move === "dive"
+            ? "俯冲不可挡 · 向侧面闪避"
+            : "正面爪击 · 长枪 F 可格挡";
+      }
+      return "雷翼巨隼 · 侧闪俯冲，落地反击";
+    }
+    if (this.spear.guard) return "回锋 · 正面格挡中";
+    if (this.spear.counter) return "格挡成功 · 反刺";
+    if (this.spear.rushing)
+      return this.skill.canDash()
+        ? "破阵连星 · Shift 撤出"
+        : "闪避冷却中 · 鼠标控制转向";
+    if (
+      this.spear.held &&
+      !this.spear.rushing &&
+      !this.cleared &&
+      !this.area.boss
+    )
+      return "枪尖增伤 · F 正面格挡 · Q 换刃";
+    if (
+      this.stage === 0 &&
+      this.throws &&
+      !this.spear.held &&
+      this.stageTime < 16000
+    )
+      return "Q 切换长枪 · 飞刃仍会折返";
     if (this.cleared)
       return this.area.boss
         ? "岩兽已倒下"
@@ -166,12 +242,17 @@ export class Run implements GameSimulation {
           "沿途敌群可绕行  ·  Shift 闪避",
           "横移躲开红色瞄准线",
           "下一站 · 追随林间萤火",
+          "",
+          "猎犬会绕行 · 借断柱藏身",
+          "绕背破盾 · F 格挡盾击",
+          "离开雷圈 · 枪尖可打断施法",
         ][this.stage]!
       : "";
   }
   private enter(retry = true) {
     this.rocks = this.obstacles(this.stage);
     const entry = nodes[this.area.start]!;
+    this.nextAttack = 0;
     this.wave = 0;
     this.stageTime = 0;
     this.status = "play";
@@ -189,6 +270,7 @@ export class Run implements GameSimulation {
       this.p = { x: entry.x, y: entry.y };
       this.skill.reset();
       this.skill.addActualDamage(this.checkpointEnergy);
+      this.spear = new Spear();
       this.disc.reset(this.p);
       this.clearInput();
       this.dash = this.spin = this.stop = 0;
@@ -215,12 +297,14 @@ export class Run implements GameSimulation {
           pos.y,
           this.stage ? this.area.hp - 2 : 3,
         );
+        e.role = group[i]!;
         e.home = { x: e.x, y: e.y };
         this.enemies.push(e);
       }
     });
   }
   retry() {
+    if (this.area.boss) this.attempts[this.stage === 4 ? 0 : 1]!++;
     this.enter();
   }
   safe(point: Vec2, radius = 18) {
@@ -238,7 +322,7 @@ export class Run implements GameSimulation {
     if (this.cleared) {
       if (this.area.boss) {
         this.transition = timer(this.transition, dt);
-        if (!this.transition) {
+        if (!this.transition && this.stage !== 4) {
           this.status = "victory";
           this.clearInput();
           this.sound("victory");
@@ -280,6 +364,7 @@ export class Run implements GameSimulation {
             spawn.y,
             this.area.hp,
           );
+          enemy.role = this.stage === 8 ? "F" : pos.letter;
           this.enemies.push(enemy);
         }
         this.preview = [];
@@ -292,15 +377,22 @@ export class Run implements GameSimulation {
         this.cleared = true;
         this.fighting = false;
         this.shots = [];
-        if (this.area.boss) this.transition = 900;
+        if (this.area.boss) {
+          this.transition = 900;
+          if (this.stage === 4) this.chapterMs = this.elapsed;
+        }
       }
     }
   }
   queue(aim: Vec2) {
-    this.disc.queue(this, aim);
+    if (this.spear.held) {
+      this.aim = { ...aim };
+      this.spear.attack(this);
+    } else this.disc.queue(this, aim);
   }
   clearInput() {
     this.move = { x: 0, y: 0 };
+    this.spear.pending = 0;
     this.disc.cancelThrow();
     this.dashRequest = this.spinRequest = this.ultRequest = false;
   }
@@ -325,7 +417,13 @@ export class Run implements GameSimulation {
   freeze(ms: number) {
     this.stop = Math.max(this.stop, ms);
   }
-  hurt(source?: Vec2, damage = 1) {
+  hurt(source?: Vec2, damage = 1, unblockable = false) {
+    if (this.status !== "play") return;
+    if (source && !unblockable && this.spear.block(this, source)) return;
+    if (this.spear.rushing) {
+      if (this.skill.ultimateRemainingMs > 1850) return;
+      damage *= 0.5;
+    }
     if (this.dash || this.spin || !this.health.tryDamage(damage, this.clock))
       return;
     this.taken++;
@@ -342,16 +440,34 @@ export class Run implements GameSimulation {
       this.sound("defeat");
     }
   }
-  hit(enemy: Enemy, phase: BoomerangPhase, from: Vec2) {
+  hit(enemy: Enemy, phase: BoomerangPhase, from: Vec2, spearPower = 0) {
     if (enemy.hp <= 0) return;
     if (phase === "spinning") this.spinHits++;
     const back = phase === "returning";
     const double = back && this.disc.doubleHit(enemy.id);
     let amount: number =
       phase === "spinning" ? G.spin.damage : double ? 2 : G.boomerang.damage;
+    if (spearPower) amount = spearPower;
     if (enemy.boss) {
       const rear = Math.cos(bearing(enemy, from) - enemy.angle) < -0.18;
       amount = bossDamage(phase, rear, enemy.boss.state === "stun", amount);
+    }
+    if (
+      enemy.role === "S" &&
+      !enemy.ai.stun &&
+      Math.cos(bearing(enemy, from) - enemy.angle) > 0.35
+    ) {
+      if (this.spear.counter && spearPower) enemy.ai.stun = 1200;
+      else amount = Math.max(0.5, amount / 2);
+    }
+    if (
+      enemy.role === "L" &&
+      (back || phase === "spinning" || spearPower >= 2)
+    ) {
+      enemy.ai.stun = 600;
+      enemy.cool = 1500;
+      enemy.windup = 0;
+      enemy.ai.mark = undefined;
     }
     amount = Math.min(enemy.hp, amount);
     enemy.hp -= amount;
@@ -372,10 +488,16 @@ export class Run implements GameSimulation {
       undefined,
       amount,
     );
-    this.freeze(double ? 45 : 25);
+    if (!this.spear.rushing || this.skill.ultimateRemainingMs <= 100)
+      this.freeze(double ? 45 : 25);
     this.sound(double ? "double" : "hit");
     if (enemy.hp === 0) {
-      this.effect(enemy, "death", enemy.angle, enemy.kind);
+      this.effect(
+        enemy,
+        "death",
+        enemy.angle,
+        enemy.role === "F" ? undefined : enemy.kind,
+      );
       this.sound("enemyDeath");
     }
   }
@@ -413,9 +535,15 @@ export class Run implements GameSimulation {
     this.actionTime = timer(this.actionTime, dt);
     this.hurtTime = timer(this.hurtTime, dt);
     const before = this.throws;
+    this.spear.update(this, dt);
     this.disc.prepareThrow(this, dt);
     control(this, dt);
-    if (this.hurtTime >= 110 && !this.spin && !this.dash) {
+    if (
+      !this.spear.rushing &&
+      this.hurtTime >= 110 &&
+      !this.spin &&
+      !this.dash
+    ) {
       // Ease out over the first 140ms. Project every small step against walls.
       const u = (this.hurtTime - 110) / 140;
       this.p = this.safe(
@@ -450,11 +578,12 @@ export class Run implements GameSimulation {
       const travel = (dt * G.rangedEnemy.projectileSpeed) / 1000;
       Object.assign(s, step(s, s.angle, travel));
       s.range -= travel;
+      if (this.stage >= 2 && blocked(this, s, s, 6)) return false;
       if (
         dist(s, this.p) <
         G.player.collisionRadius + G.rangedEnemy.projectileRadius
       ) {
-        this.hurt(s);
+        this.hurt(step(s, s.angle, -35));
         return false;
       }
       return s.range > 0;

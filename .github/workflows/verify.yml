@@ -32,7 +32,7 @@ jobs:
           name: offline-html-${{ github.sha }}
           retention-days: 7
           if-no-files-found: error
-          path: output/052/Survey-Bounce*.html
+          path: output/06/Survey-Bounce*.html
       - run: pnpm e2e
         env:
           GL_RUN: "1"
@@ -44,6 +44,6 @@ jobs:
           name: regression
           retention-days: 7
           path: |
-            output/052/*.jpg
-            output/052/*.png
+            output/06/*.jpg
+            output/06/*.png
             test-results/**/*.png

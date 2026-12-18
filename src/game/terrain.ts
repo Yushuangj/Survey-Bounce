@@ -1,4 +1,4 @@
-import { nodes, rocks } from "./world";
+import { detour, nodes, rocks } from "./world";
 
 type Point = { x: number; y: number };
 type C = CanvasRenderingContext2D;
@@ -89,26 +89,30 @@ function glow(c: C, x: number, y: number, w: number, h: number, color: string) {
 }
 
 // The same swept disks as gameplay. Only the paint along their edges gets noise.
-const segments = nodes.slice(1).map((b, i) => {
-  const a = nodes[i]!;
-  const dx = b.x - a.x,
-    dy = b.y - a.y,
-    dr = b.r - a.r;
-  const length2 = dx * dx + dy * dy;
-  return {
-    a,
-    b,
-    dx,
-    dy,
-    dr,
-    inv: 1 / length2,
-    slope: dr / Math.sqrt(length2 - dr * dr),
-    left: min(a.x, b.x) - 1580,
-    right: max(a.x, b.x) + 1580,
-    top: min(a.y, b.y) - 1580,
-    bottom: max(a.y, b.y) + 1580,
-  };
-});
+const segments = [nodes, detour]
+  .flatMap((chain) =>
+    chain.slice(1).map((b, i) => {
+      const a = chain[i]!;
+      const dx = b.x - a.x,
+        dy = b.y - a.y,
+        dr = b.r - a.r;
+      const length2 = dx * dx + dy * dy;
+      return {
+        a,
+        b,
+        dx,
+        dy,
+        dr,
+        inv: 1 / length2,
+        slope: dr / Math.sqrt(length2 - dr * dr),
+        left: min(a.x, b.x) - 1580,
+        right: max(a.x, b.x) + 1580,
+        top: min(a.y, b.y) - 1580,
+        bottom: max(a.y, b.y) + 1580,
+      };
+    }),
+  )
+  .filter((s) => s.b.stage !== 5 || s.a.stage === 5);
 
 export function surface(x: number, y: number, arena = false) {
   if (arena)
@@ -127,6 +131,7 @@ export function surface(x: number, y: number, arena = false) {
         ? "water"
         : "grass";
 }
+const zone = [0, 1, 2, 3, 4, 0, 2, 3, 3];
 function sample(x: number, y: number) {
   let edge = Infinity,
     trail2 = Infinity,
@@ -148,7 +153,7 @@ function sample(x: number, y: number) {
     const distance2 = tx * tx + ty * ty;
     if (distance2 < trail2) {
       trail2 = distance2;
-      biome = mix(a.stage, b.stage, f);
+      biome = mix(zone[a.stage]!, zone[b.stage]!, f);
     }
   }
   return { edge, trail: Math.sqrt(trail2), biome };
@@ -219,6 +224,15 @@ function wash(c: C, x0: number, y0: number) {
         u = tone - t;
       const light = large * 22 + mid * 13 + small * 10 + hash(x, y) * 4;
       for (let ch = 0; ch < 3; ch++) {
+        if (x > 9000 && d > 18) {
+          const puff = clamp(0.43 + large * 0.64 + mid * 0.22 + small * 0.06);
+          pixels.data[k++] = mix(
+            [83, 149, 205][ch]!,
+            [255, 253, 237][ch]!,
+            puff,
+          );
+          continue;
+        }
         pixels.data[k++] =
           mix(
             mix(row[t]![ch]!, row[t + 1]![ch]!, u),
@@ -545,6 +559,14 @@ function scenery(c: C, x0: number, y0: number) {
       const x = (i + v * 0.64) * 98,
         y = (j + u * 0.64) * 98;
       const { edge, biome } = sample(x, y);
+      if (x > 9000 && edge > 32) {
+        if (v < 0.19) {
+          oval(c, x, y, 55, 10, "#ebfbff72");
+          oval(c, x - 22, y - 5, 25, 12, "#fff9ef96");
+          oval(c, x + 9, y - 9, 23, 15, "#fff9ef96");
+        }
+        continue;
+      }
       if (edge < 30 || (abs(x - 56) < 140 && y > 0 && y < 300)) continue;
       const b = Math.round(biome);
       c.save();
@@ -573,6 +595,28 @@ function scenery(c: C, x0: number, y0: number) {
     c.restore();
   }
   if (x0 < 3260 && x0 + size > 2540 && y0 < 540 && y0 + size > -40) bridge(c);
+  if (x0 > 8500) {
+    for (const chain of [
+      detour,
+      [nodes[27]!, nodes[28]!],
+      [nodes[32]!, nodes[33]!],
+      [nodes[37]!, nodes[38]!],
+    ]) {
+      for (let i = 1; i < chain.length; i++) {
+        const a = chain[i - 1]!,
+          b = chain[i]!;
+        if (!visible(a.x, a.y, 730)) continue;
+        c.save();
+        c.translate(a.x, a.y);
+        c.rotate(Math.atan2(b.y - a.y, b.x - a.x));
+        c.scale(Math.hypot(b.x - a.x, b.y - a.y) / 484, a.r / 147);
+        c.rotate(-Math.atan2(-130, 470));
+        c.translate(-2670, -335);
+        bridge(c);
+        c.restore();
+      }
+    }
+  }
   // Guardians come in pairs at the temple approach.
   for (const [x, y] of [
     [6270, -540],
@@ -677,6 +721,7 @@ export function drawForeground(
         y = (j + hash(i, j + 4)) * 172;
       const { edge, biome } = sample(x, y);
       if (
+        (x > 9000 && u < 0.87) ||
         edge < 14 ||
         edge > 140 ||
         (biome > 0.5 && (biome < 2.9 || biome > 3.4 || u < 0.52)) ||
